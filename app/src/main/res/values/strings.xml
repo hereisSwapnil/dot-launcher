@@ -1,0 +1,3 @@
+<resources>
+    <string name="lock_desc">Lets Dot lock the screen on double-tap and open the notification shade on swipe-down. When you tap the zap button it also opens Bluetooth settings, taps your headset to connect it, and returns home. It reads nothing else.</string>
+</resources>

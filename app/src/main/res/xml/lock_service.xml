@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Events only from Settings (and us), and only to tap a paired headset when zap asks for it. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/lock_desc"
+    android:notificationTimeout="100"
+    android:packageNames="app.hereisswapnil.dot,com.android.settings" />
