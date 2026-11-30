@@ -19,10 +19,7 @@ import java.util.regex.Pattern;
  * Callbacks run on the main thread, same as HomeActivity, so the map needs no locking.
  */
 public class Orders extends NotificationListenerService {
-    static final List<String> PACKAGES = Arrays.asList(
-            "com.application.zomato", "com.grofers.customerapp", "com.blinkit.bistro", "in.swiggy.android",
-            "in.swiggy.android.toing", "com.swishapp", "com.bigbasket.mobileapp", "com.ownly.customer",
-            "com.zeptoconsumerapp");
+    static final List<String> PACKAGES = Configs.DEFAULT_DELIVERY_PACKAGES;
     static final Pattern MINS = Pattern.compile("(\\d+)\\s*(?:-\\s*\\d+\\s*)?min", Pattern.CASE_INSENSITIVE);
 
     static final class Order {
@@ -64,7 +61,11 @@ public class Orders extends NotificationListenerService {
     }
 
     void put(StatusBarNotification n) {
-        if (!PACKAGES.contains(n.getPackageName())) return;
+        android.content.SharedPreferences p = App.prefs(this);
+        if (!p.getBoolean("deliveryEnabled", true)) return;
+        java.util.Set<String> custom = p.getStringSet("orderPackages", null);
+        java.util.Collection<String> allowed = (custom != null && !custom.isEmpty()) ? custom : PACKAGES;
+        if (!allowed.contains(n.getPackageName())) return;
         Notification no = n.getNotification();
         Bundle x = no.extras;
         String text = x.getCharSequence(Notification.EXTRA_TITLE) + " " + x.getCharSequence(Notification.EXTRA_TEXT)

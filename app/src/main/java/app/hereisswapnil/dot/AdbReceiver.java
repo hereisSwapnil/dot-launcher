@@ -39,6 +39,33 @@ public class AdbReceiver extends BroadcastReceiver {
     }
 
     static void apply(Context c, Intent i) {
+        String action = i.getAction();
+        if (action == null) return;
+
+        if (action.endsWith(".APPLY_CONFIG")) {
+            String json = i.getStringExtra("json");
+            if (json != null && !json.trim().isEmpty()) {
+                boolean ok = ConfigManager.apply(c, json);
+                Log.i(TAG, "APPLY_CONFIG (inline json): " + (ok ? "success" : "failed"));
+                return;
+            }
+            String path = i.getStringExtra("path");
+            java.io.File file = path != null ? new java.io.File(path)
+                    : new java.io.File(c.getExternalFilesDir(null), "config.json");
+            boolean ok = ConfigManager.applyFile(c, file);
+            Log.i(TAG, "APPLY_CONFIG (" + file.getAbsolutePath() + "): " + (ok ? "success" : "failed"));
+            return;
+        }
+
+        if (action.endsWith(".EXPORT_CONFIG")) {
+            String path = i.getStringExtra("path");
+            java.io.File file = path != null ? new java.io.File(path)
+                    : new java.io.File(c.getExternalFilesDir(null), "config.json");
+            boolean ok = ConfigManager.exportFile(c, file);
+            Log.i(TAG, "EXPORT_CONFIG (" + file.getAbsolutePath() + "): " + (ok ? "success" : "failed"));
+            return;
+        }
+
         SharedPreferences p = App.prefs(c);
         Map<String, String> keyByPkg = new HashMap<>();
         for (App a : App.load(c)) keyByPkg.putIfAbsent(a.pkg, a.key); // personal profile is listed first
@@ -50,14 +77,14 @@ public class AdbReceiver extends BroadcastReceiver {
             else if (!keys.contains(k)) keys.add(k);
         }
 
-        if ("app.hereisswapnil.dot.LIST_SHORTCUTS".equals(i.getAction())) {
+        if (action.endsWith(".LIST_SHORTCUTS")) {
             String pkg = i.getStringExtra("pkg");
             for (android.content.pm.ShortcutInfo si : Dock.forApp(c, pkg, android.os.Process.myUserHandle()))
                 Log.i(TAG, "shortcut " + pkg + "::" + si.getId() + " | " + Dock.label(si));
             return;
         }
 
-        if ("app.hereisswapnil.dot.SET_DOCK".equals(i.getAction())) {
+        if (action.endsWith(".SET_DOCK")) {
             // --es items "pkg,pkg::shortcutId" (app, or one of its shortcuts)
             List<String> out = new ArrayList<>();
             String items = i.getStringExtra("items");
@@ -78,14 +105,14 @@ public class AdbReceiver extends BroadcastReceiver {
             return;
         }
 
-        if ("app.hereisswapnil.dot.SET_PODBAR_CODE".equals(i.getAction())) {
+        if (action.endsWith(".SET_PODBAR_CODE")) {
             // --es code 123456  (PodBar's pairing code, so zap can ask the Macs to release Buds)
             p.edit().putString("podbarCode", i.getStringExtra("code")).apply();
             Log.i(TAG, "podbar code set");
             return;
         }
 
-        if ("app.hereisswapnil.dot.SET_HOME".equals(i.getAction())) {
+        if (action.endsWith(".SET_HOME")) {
             App.saveKeys(p, "favs", keys.subList(0, Math.min(keys.size(), HomeActivity.MAX_FAVS)));
             Log.i(TAG, "home: " + keys.size() + " apps");
             return;

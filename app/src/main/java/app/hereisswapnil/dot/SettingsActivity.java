@@ -30,7 +30,7 @@ public class SettingsActivity extends Activity {
     static final String[] THEMES = {"Dark", "Light", "Black (AMOLED)"};
     static final String[] SIZES = {"Small", "Medium", "Large"};
     static final String[] ALIGN = {"Left", "Center", "Right"};
-    static final int[] DELAYS = {3, 5, 10};
+    static final int[] DELAYS = Configs.DELAY_PRESETS;
 
     SharedPreferences p;
     LinearLayout box;

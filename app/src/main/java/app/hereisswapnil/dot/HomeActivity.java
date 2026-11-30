@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
@@ -65,16 +66,16 @@ import java.util.Map;
 import java.util.Set;
 
 public class HomeActivity extends Activity {
-    static final int[][] COLORS = {{0xFF121212, 0xFFEEEEEE}, {0xFFFAFAFA, 0xFF111111}, {0xFF000000, 0xFFDDDDDD}};
-    static final float[] SCALE = {0.85f, 1f, 1.2f};
+    static final int[][] COLORS = Configs.THEME_COLORS;
+    static final float[] SCALE = Configs.SCALES;
     /** Washed-out icon colours so the icon pages stay calm. */
     static final ColorMatrixColorFilter FADED;
     static {
         ColorMatrix m = new ColorMatrix();
-        m.setSaturation(0.3f);
+        m.setSaturation(Configs.DEFAULT_ICON_SATURATION);
         FADED = new ColorMatrixColorFilter(m);
     }
-    static final int MAX_DOCK = 4;
+    static final int MAX_DOCK = Configs.MAX_DOCK;
     /** Empty space between a 56dp dock cell and the glyph drawn in it. */
     static final int GLYPH_INSET = 19;
     Audio audio;
@@ -87,7 +88,7 @@ public class HomeActivity extends Activity {
     static final android.view.animation.Interpolator EASE = new android.view.animation.DecelerateInterpolator(1.6f);
     int slop;
     LinearLayout dock;
-    static final int MAX_FAVS = 7, MAX_ICONS = 24, ICON_COLS = 4;
+    static final int MAX_FAVS = Configs.MAX_FAVORITES, MAX_ICONS = Configs.MAX_ICONS_PER_PAGE, ICON_COLS = Configs.ICON_COLUMNS;
     static final int DRAWER = 0, HOME = 1, ICONS = 2; // where a long-press menu was opened
 
     final Handler h = new Handler(Looper.getMainLooper());
@@ -152,6 +153,7 @@ public class HomeActivity extends Activity {
         slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
         buildUi();
         setContentView(root);
+        applyStyle();
         la.registerCallback(appsChanged, h);
         audio = new Audio(this, () -> h.post(this::renderAudio));
         audio.start();
@@ -166,12 +168,16 @@ public class HomeActivity extends Activity {
                 if (Math.max(Math.abs(dx), Math.abs(dy)) >= dp(80)) flung = true;
                 if (dragging || Math.abs(dx) > Math.abs(dy)) return false; // the pager owns sideways moves
                 if (Math.abs(dy) < dp(80) || Math.abs(vy) < Math.abs(vx)) return false;
-                if (dy < 0) showDrawer(); else expandShade();
+                if (dy < 0) {
+                    if (!"none".equalsIgnoreCase(prefs.getString("gestureSwipeUp", "app_drawer"))) showDrawer();
+                } else {
+                    if (!"none".equalsIgnoreCase(prefs.getString("gestureSwipeDown", "notification_shade"))) expandShade();
+                }
                 return true;
             }
 
             @Override public boolean onDoubleTap(MotionEvent e) {
-                lock();
+                if (!"none".equalsIgnoreCase(prefs.getString("gestureDoubleTap", "lock_screen"))) lock();
                 return true;
             }
         });
@@ -345,35 +351,69 @@ public class HomeActivity extends Activity {
         int t = prefs.getInt("theme", 0);
         bg = COLORS[t][0];
         fg = COLORS[t][1];
+        if (prefs.getBoolean("customColorsEnabled", false)) {
+            try {
+                bg = (int) Long.parseLong(prefs.getString("customBgHex", "121212").replace("#", ""), 16) | 0xFF000000;
+                fg = (int) Long.parseLong(prefs.getString("customFgHex", "EEEEEE").replace("#", ""), 16) | 0xFF000000;
+            } catch (Exception ignored) {}
+        }
         scale = SCALE[prefs.getInt("font", 1)];
         wall = prefs.getBoolean("wallpaper", true);
         Window w = getWindow();
         if (wall) {
             w.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+            w.setFormat(PixelFormat.TRANSLUCENT);
             w.setBackgroundDrawable(new ColorDrawable(0));
-            if (t != 1) fg = 0xFFFFFFFF;
+            if (t != 1 && !prefs.getBoolean("customColorsEnabled", false)) fg = 0xFFFFFFFF;
             drawer.setBackgroundColor((bg & 0x00FFFFFF) | 0xE6000000);
         } else {
             // Not a wallpaper target, so the return-to-home fade has no wallpaper to reveal.
             w.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+            w.setFormat(PixelFormat.OPAQUE);
             w.setBackgroundDrawable(new ColorDrawable(bg));
             drawer.setBackgroundColor(bg);
         }
         overlay.setBackgroundColor(bg);
         int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         w.getInsetsController().setSystemBarsAppearance(t == 1 ? light : 0, light);
+        hg = new int[]{Gravity.START, Gravity.CENTER_HORIZONTAL, Gravity.END}[prefs.getInt("align", 0)];
+
+        clock.setFormat12Hour(prefs.getString("clockFormat12", "h:mm"));
+        clock.setFormat24Hour(prefs.getString("clockFormat24", "H:mm"));
+        clock.setVisibility(prefs.getBoolean("showClock", true) ? View.VISIBLE : View.GONE);
         style(clock, 56);
+        String df = prefs.getString("dateFormat", "EEEE, d MMMM");
+        date.setFormat12Hour(df);
+        date.setFormat24Hour(df);
+        date.setVisibility(prefs.getBoolean("showDate", true) ? View.VISIBLE : View.GONE);
         style(date, 16);
         style(stats, 16);
+        for (TextView v : new TextView[]{clock, date, stats}) v.setGravity(hg);
+
+        FrameLayout.LayoutParams zl = (FrameLayout.LayoutParams) zap.getLayoutParams();
+        if (zl != null) {
+            int zp = dp(12);
+            if (hg == Gravity.START) {
+                zl.gravity = Gravity.END | Gravity.TOP;
+                zl.rightMargin = -zp;
+                zl.leftMargin = 0;
+            } else {
+                zl.gravity = Gravity.START | Gravity.TOP;
+                zl.leftMargin = -zp;
+                zl.rightMargin = 0;
+            }
+            zl.topMargin = dp(12);
+            zap.setLayoutParams(zl);
+        }
+
+        zap.setVisibility(prefs.getBoolean("zapEnabled", true) ? View.VISIBLE : View.GONE);
         zap.setColorFilter(new PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN));
         renderAudio();
+        renderOrders();
         style(search, 22);
         style(overlay, 28);
         search.setHintTextColor((fg & 0x00FFFFFF) | 0x80000000);
-        hg = new int[]{Gravity.START, Gravity.CENTER_HORIZONTAL, Gravity.END}[prefs.getInt("align", 0)];
-        for (TextView v : new TextView[]{clock, date, stats}) v.setGravity(hg);
         search.setGravity(hg | Gravity.CENTER_VERTICAL);
-        renderOrders(); // after hg: it follows the alignment setting
     }
 
     void style(TextView v, float sp) {
@@ -674,8 +714,12 @@ public class HomeActivity extends Activity {
                 cell.setGravity(Gravity.CENTER_HORIZONTAL);
                 cell.setPadding(0, dp(10), 0, dp(10));
                 ImageView iv = new ImageView(this);
-                iv.setColorFilter(FADED);
-                iv.setImageAlpha(200);
+                float sat = prefs.getFloat("iconSaturation", 0.3f);
+                ColorMatrix cm = new ColorMatrix();
+                cm.setSaturation(sat);
+                iv.setColorFilter(new ColorMatrixColorFilter(cm));
+                int alpha = Math.round(prefs.getFloat("iconAlpha", 0.78f) * 255);
+                iv.setImageAlpha(Math.max(0, Math.min(255, alpha)));
                 Drawable d = iconCache.get(k);
                 if (d != null) iv.setImageDrawable(d);
                 else new Thread(() -> {
@@ -943,6 +987,8 @@ public class HomeActivity extends Activity {
         getWindow().getInsetsController().hide(WindowInsets.Type.ime());
         final int[] left = {prefs.getInt("delaySec", 5)};
         overlay.setVisibility(View.VISIBLE);
+        boolean strict = prefs.getBoolean("strictDelay", false);
+        overlay.setClickable(!strict);
         countdown = new Runnable() {
             @Override public void run() {
                 if (left[0] == 0) {
@@ -950,7 +996,7 @@ public class HomeActivity extends Activity {
                     doLaunch(a, null);
                     return;
                 }
-                overlay.setText("Opening " + label(a) + "\n\n" + left[0] + "\n\ntap to cancel");
+                overlay.setText("Opening " + label(a) + "\n\n" + left[0] + (strict ? "" : "\n\ntap to cancel"));
                 left[0]--;
                 h.postDelayed(this, 1000);
             }
@@ -1062,6 +1108,7 @@ public class HomeActivity extends Activity {
             if (hs != null) { controls.put(e.getKey(), hs); hs.start(); }
         }
         audioBox.removeAllViews();
+        audioBox.setGravity(hg);
         Headset active = null;
         for (Map.Entry<String, BluetoothDevice> e : audio.devices.entrySet()) {
             Integer b = audio.battery.get(e.getKey());
@@ -1167,24 +1214,38 @@ public class HomeActivity extends Activity {
      * Apps can't call Android's connect(); paging the headset makes it bring up audio itself.
      */
     void zap() {
+        if (!prefs.getBoolean("zapEnabled", true)) return;
         android.bluetooth.BluetoothAdapter ad = getSystemService(android.bluetooth.BluetoothManager.class).getAdapter();
         if (ad == null) return;
         if (!audio.allowed()) { requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, 7); return; }
         if (!ad.isEnabled()) { safeStart(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)); return; }
         if (!audio.devices.isEmpty()) return; // already connected: nothing to do, no toast
-        // Paired Buds Core / JBL, the last one used first.
         String last = prefs.getString("lastHeadset", "");
+        boolean preferLast = prefs.getBoolean("zapPreferLast", true);
+        String targetsStr = prefs.getString("zapTargets", "");
+        List<String> targets = new ArrayList<>();
+        if (!targetsStr.isEmpty()) {
+            for (String t : targetsStr.split(",")) if (!t.trim().isEmpty()) targets.add(t.trim().toLowerCase());
+        }
         List<String> names = new ArrayList<>();
         int asked = 0;
         String code = prefs.getString("podbarCode", null);
         for (BluetoothDevice d : ad.getBondedDevices()) {
             String name = audio.name(d);
-            if (!Headset.known(name)) continue;
-            if (d.getAddress().equals(last)) names.add(0, name); else names.add(name);
+            String addr = d.getAddress();
+            boolean match = false;
+            for (String t : targets) {
+                if (addr.equalsIgnoreCase(t) || (name != null && name.toLowerCase().contains(t))) {
+                    match = true;
+                    break;
+                }
+            }
+            if (!match) continue;
+            if (preferLast && addr.equals(last)) names.add(0, name); else names.add(name);
             // Buds Core hold one phone/computer at a time: ask PodBar on the Macs to drop them first.
-            if (code != null && name.contains("Buds Core")) asked += peers.release(d.getAddress(), code);
+            if (code != null && name != null && name.contains("Buds Core")) asked += peers.release(d.getAddress(), code);
         }
-        if (names.isEmpty()) { toast("No Buds or JBL paired"); return; }
+        if (names.isEmpty()) { toast(targets.isEmpty() ? "No target Bluetooth device configured" : "No target Bluetooth device paired"); return; }
         // Apps can't call connect(): the accessibility service taps the headset in Bluetooth settings and comes back.
         Runnable go = () -> {
             if (!LockService.connect(names)) {
