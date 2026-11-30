@@ -123,18 +123,29 @@ public class HomeActivity extends Activity {
     boolean wall, drawerOpen;
     Runnable countdown;
     final OnBackInvokedCallback back = this::showHome;
-    boolean dirty = true, flung;
+    boolean dirty = true, flung, doubleTapped;
     long statsAt;
     boolean resumed;
     final SharedPreferences.OnSharedPreferenceChangeListener prefsChanged = (sp, k) -> {
         dirty = true;
-        if ("gestureBackTap".equals(k) && backTapDetector != null) {
+        if ("gestureBackTap".equals(k)) {
+            syncBackTap();
+        }
+        if (resumed) h.post(this::restyleIfDirty);
+    };
+
+    void syncBackTap() {
+        if (backTapDetector != null) {
+            // LockService handles double back tap system-wide across all apps when active
+            if (LockService.inst != null) {
+                backTapDetector.stop();
+                return;
+            }
             String bt = prefs.getString("gestureBackTap", "none");
             if (resumed && !"none".equalsIgnoreCase(bt)) backTapDetector.start();
             else backTapDetector.stop();
         }
-        if (resumed) h.post(this::restyleIfDirty);
-    };
+    }
 
     void restyleIfDirty() {
         if (!dirty) return;
@@ -184,6 +195,7 @@ public class HomeActivity extends Activity {
             }
 
             @Override public boolean onDoubleTap(MotionEvent e) {
+                doubleTapped = true;
                 Log.i("HomeActivity", "onDoubleTap fired on screen");
                 triggerGestureAction(prefs.getString("gestureDoubleTap", "lock_screen"));
                 return true;
@@ -211,11 +223,7 @@ public class HomeActivity extends Activity {
         peers.start();
         h.postDelayed(this::updateStats, 400); // after the return animation, not during it
         audio.sync(); // reconcile with what is really connected (cheap: two binder calls)
-        if (backTapDetector != null) {
-            String bt = prefs.getString("gestureBackTap", "none");
-            if (!"none".equalsIgnoreCase(bt)) backTapDetector.start();
-            else backTapDetector.stop();
-        }
+        syncBackTap();
     }
 
     @Override protected void onPause() {
@@ -250,15 +258,14 @@ public class HomeActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-        boolean handled = false;
         if (!drawerOpen && overlay.getVisibility() != View.VISIBLE) {
             if (pagerTouch(ev)) return true;
-            handled = gd.onTouchEvent(ev);
-            if (handled) return true;
+            gd.onTouchEvent(ev);
         }
-        if (flung && ev.getActionMasked() == MotionEvent.ACTION_UP) {
-            // A swipe that ends on an app label must not also count as a tap on it.
+        if ((flung || doubleTapped) && ev.getActionMasked() == MotionEvent.ACTION_UP) {
+            // A swipe or double-tap must not also count as a tap on an app label.
             flung = false;
+            doubleTapped = false;
             MotionEvent c = MotionEvent.obtain(ev);
             c.setAction(MotionEvent.ACTION_CANCEL);
             super.dispatchTouchEvent(c);
