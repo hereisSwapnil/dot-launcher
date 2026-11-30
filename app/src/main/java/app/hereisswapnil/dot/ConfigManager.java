@@ -258,6 +258,41 @@ public final class ConfigManager {
                 ed.putBoolean("screentime", root.optBoolean("show_screentime", true));
             }
 
+            // Gestures: double-tap to lock, swipe gestures
+            if (root.has("double_tap_to_lock")) {
+                boolean dtLock = root.optBoolean("double_tap_to_lock", true);
+                ed.putString("gestureDoubleTap", dtLock ? "lock_screen" : "none");
+            }
+            if (root.has("gestures")) {
+                JSONObject g = root.optJSONObject("gestures");
+                if (g != null) {
+                    if (g.has("double_tap")) {
+                        Object dt = g.get("double_tap");
+                        if (dt instanceof Boolean) {
+                            ed.putString("gestureDoubleTap", ((Boolean) dt) ? "lock_screen" : "none");
+                        } else {
+                            ed.putString("gestureDoubleTap", g.optString("double_tap", "lock_screen"));
+                        }
+                    }
+                    if (g.has("swipe_down")) {
+                        Object sd = g.get("swipe_down");
+                        if (sd instanceof Boolean) {
+                            ed.putString("gestureSwipeDown", ((Boolean) sd) ? "notification_shade" : "none");
+                        } else {
+                            ed.putString("gestureSwipeDown", g.optString("swipe_down", "notification_shade"));
+                        }
+                    }
+                    if (g.has("swipe_up")) {
+                        Object su = g.get("swipe_up");
+                        if (su instanceof Boolean) {
+                            ed.putString("gestureSwipeUp", ((Boolean) su) ? "app_drawer" : "none");
+                        } else {
+                            ed.putString("gestureSwipeUp", g.optString("swipe_up", "app_drawer"));
+                        }
+                    }
+                }
+            }
+
             if (root.has("delay_seconds")) {
                 ed.putInt("delaySec", root.optInt("delay_seconds", Configs.DELAY_MEDIUM));
             }
@@ -578,6 +613,8 @@ public final class ConfigManager {
                 delayedArr.put(pkgByKey.getOrDefault(k, k.contains("/") ? k.substring(0, k.indexOf('/')) : k));
             }
             root.put("delayed_apps", delayedArr);
+            boolean dtLock = !"none".equalsIgnoreCase(p.getString("gestureDoubleTap", "lock_screen"));
+            root.put("double_tap_to_lock", dtLock);
 
             // 4. Bluetooth Zap
             boolean zapEn = p.getBoolean("zapEnabled", true);

@@ -7,6 +7,7 @@
   "clock": "12h",
   "date": "full",
   "screen_time": true,
+  "double_tap_to_lock": true,
   "delay_seconds": 5,
   "delayed_apps": [
     "com.instagram.android",
