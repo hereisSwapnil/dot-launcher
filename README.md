@@ -64,7 +64,51 @@ Dot strips your phone down to what actually matters: time, intent, and fast acce
 
 ## 📦 Quick Start & Installation
 
-### 1. Build & Sideload via ADB
+### 🛠️ Developer CLI with `just`
+
+A [Justfile](file:///Users/hereisswapnil/Desktop/dot-launcher/Justfile) is provided for all core development and configuration tasks (matching CameraTV development conventions):
+
+```bash
+# List all commands
+just
+
+# Full deploy: build APK, install to device, push config, and start app
+just deploy
+
+# Push local JSON configuration (.local/config.json)
+just push
+
+# Set Dot Launcher as the default home app
+just set-default
+
+# Export live config from phone back to local JSON
+just export
+
+# Stream live launcher logs
+just logs
+```
+
+| Recipe | Description |
+| :--- | :--- |
+| `just push [path]` | Push config to device and reload live (default: `.local/config.json`) |
+| `just export [path]` | Export live config from device to local JSON file |
+| `just set-default` | Set Dot as the default home launcher via ADB |
+| `just home-settings` | Open Android's Default Home App chooser settings |
+| `just deploy` | Full deploy: build, install, push config, and start app |
+| `just build` | Build debug APK (`./gradlew assembleDebug`) |
+| `just install` | Install APK with runtime permissions auto-granted (`-g`) |
+| `just start` | Launch Dot Launcher |
+| `just stop` | Force-stop Dot Launcher |
+| `just restart` | Restart Dot Launcher |
+| `just logs` | Stream live launcher logs (`DotLayout`, `DotHeadset`, `DotUsage`) |
+| `just grant-perms` | Grant permissions and configure Accessibility Service |
+| `just devices` | List connected ADB devices |
+| `just connect <ip>` | Connect to device via ADB over Wi-Fi |
+| `just clean` | Clean Gradle build artifacts and cache |
+
+---
+
+### Manual Setup via ADB
 Connect your phone with **USB Debugging** enabled:
 
 ```bash
