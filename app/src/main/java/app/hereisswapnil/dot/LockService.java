@@ -20,7 +20,10 @@ public class LockService extends AccessibilityService {
     List<String> pending;
     long deadline;
 
-    @Override protected void onServiceConnected() { inst = this; }
+    @Override protected void onServiceConnected() {
+        inst = this;
+        android.util.Log.i("LockService", "onServiceConnected: inst=" + this);
+    }
 
     /** Returns false if the service isn't on (caller falls back to opening settings itself). */
     static boolean connect(List<String> names) {

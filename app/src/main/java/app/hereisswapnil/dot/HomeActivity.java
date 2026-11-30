@@ -1,5 +1,6 @@
 package app.hereisswapnil.dot;
 
+import android.util.Log;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.bluetooth.BluetoothDevice;
@@ -81,6 +82,7 @@ public class HomeActivity extends Activity {
     Audio audio;
     Peers peers;
     ImageView zap;
+    BackTapDetector backTapDetector;
     LinearLayout audioBox, modeBar, orderBox;
     final Runnable ordersChanged = this::renderOrders;
     /** address -> open control channel, only for headsets with a known protocol. */
@@ -126,6 +128,11 @@ public class HomeActivity extends Activity {
     boolean resumed;
     final SharedPreferences.OnSharedPreferenceChangeListener prefsChanged = (sp, k) -> {
         dirty = true;
+        if ("gestureBackTap".equals(k) && backTapDetector != null) {
+            String bt = prefs.getString("gestureBackTap", "none");
+            if (resumed && !"none".equalsIgnoreCase(bt)) backTapDetector.start();
+            else backTapDetector.stop();
+        }
         if (resumed) h.post(this::restyleIfDirty);
     };
 
@@ -169,19 +176,21 @@ public class HomeActivity extends Activity {
                 if (dragging || Math.abs(dx) > Math.abs(dy)) return false; // the pager owns sideways moves
                 if (Math.abs(dy) < dp(80) || Math.abs(vy) < Math.abs(vx)) return false;
                 if (dy < 0) {
-                    if (!"none".equalsIgnoreCase(prefs.getString("gestureSwipeUp", "app_drawer"))) showDrawer();
+                    triggerGestureAction(prefs.getString("gestureSwipeUp", "app_drawer"));
                 } else {
-                    if (!"none".equalsIgnoreCase(prefs.getString("gestureSwipeDown", "notification_shade"))) expandShade();
+                    triggerGestureAction(prefs.getString("gestureSwipeDown", "notification_shade"));
                 }
                 return true;
             }
 
             @Override public boolean onDoubleTap(MotionEvent e) {
-                if (!"none".equalsIgnoreCase(prefs.getString("gestureDoubleTap", "lock_screen"))) lock();
+                Log.i("HomeActivity", "onDoubleTap fired on screen");
+                triggerGestureAction(prefs.getString("gestureDoubleTap", "lock_screen"));
                 return true;
             }
         });
         gd.setIsLongpressEnabled(false);
+        backTapDetector = new BackTapDetector(this, this::onBackTap);
         // Swallow Back on the main page. Drawer/icon-page callbacks register later and take precedence.
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {});
         prefs.registerOnSharedPreferenceChangeListener(prefsChanged);
@@ -202,6 +211,11 @@ public class HomeActivity extends Activity {
         peers.start();
         h.postDelayed(this::updateStats, 400); // after the return animation, not during it
         audio.sync(); // reconcile with what is really connected (cheap: two binder calls)
+        if (backTapDetector != null) {
+            String bt = prefs.getString("gestureBackTap", "none");
+            if (!"none".equalsIgnoreCase(bt)) backTapDetector.start();
+            else backTapDetector.stop();
+        }
     }
 
     @Override protected void onPause() {
@@ -209,6 +223,7 @@ public class HomeActivity extends Activity {
         resumed = false;
         cancelDelay();
         peers.stop();
+        if (backTapDetector != null) backTapDetector.stop();
     }
 
     @Override protected void onStop() {
@@ -227,6 +242,7 @@ public class HomeActivity extends Activity {
     @Override protected void onDestroy() {
         la.unregisterCallback(appsChanged);
         audio.stop();
+        if (backTapDetector != null) backTapDetector.stop();
         if (Orders.changed == ordersChanged) Orders.changed = null; // an older instance must not unhook the new one
         for (Headset c : controls.values()) c.stop();
         prefs.unregisterOnSharedPreferenceChangeListener(prefsChanged);
@@ -234,9 +250,11 @@ public class HomeActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+        boolean handled = false;
         if (!drawerOpen && overlay.getVisibility() != View.VISIBLE) {
             if (pagerTouch(ev)) return true;
-            gd.onTouchEvent(ev);
+            handled = gd.onTouchEvent(ev);
+            if (handled) return true;
         }
         if (flung && ev.getActionMasked() == MotionEvent.ACTION_UP) {
             // A swipe that ends on an app label must not also count as a tap on it.
@@ -247,7 +265,13 @@ public class HomeActivity extends Activity {
             c.recycle();
             return true;
         }
-        return super.dispatchTouchEvent(ev);
+        boolean superHandled = super.dispatchTouchEvent(ev);
+        // Consume unhandled touches on the empty home screen so that WindowManager
+        // dispatches subsequent ACTION_UP and double-tap gestures to us.
+        if (!superHandled && !drawerOpen && overlay.getVisibility() != View.VISIBLE) {
+            return true;
+        }
+        return superHandled;
     }
 
     // ---------------------------------------------------------------- ui
@@ -1302,6 +1326,58 @@ public class HomeActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- gestures
+
+    void onBackTap() {
+        runOnUiThread(() -> {
+            String action = prefs.getString("gestureBackTap", "lock_screen");
+            triggerGestureAction(action);
+        });
+    }
+
+    void triggerGestureAction(String action) {
+        if (action == null || "none".equalsIgnoreCase(action)) return;
+        Log.i("HomeActivity", "triggerGestureAction: " + action + ", LockService.inst=" + LockService.inst);
+        switch (action.toLowerCase().trim()) {
+            case "screenshot":
+            case "screen_shot":
+            case "capture":
+                takeScreenshot();
+                break;
+            case "lock":
+            case "lock_screen":
+                lock();
+                break;
+            case "notification_shade":
+            case "notifications":
+            case "shade":
+                expandShade();
+                break;
+            case "zap":
+            case "bluetooth":
+                zap();
+                break;
+            case "app_drawer":
+            case "drawer":
+            case "apps":
+                showDrawer();
+                break;
+            default:
+                try {
+                    Intent launch = getPackageManager().getLaunchIntentForPackage(action.trim());
+                    if (launch != null) safeStart(launch);
+                } catch (Exception ignored) {}
+                break;
+        }
+    }
+
+    void takeScreenshot() {
+        if (LockService.inst != null) {
+            LockService.inst.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT);
+        } else {
+            toast("Turn on \"Dot: double-tap lock\" under Installed apps");
+            safeStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        }
+    }
 
     void lock() {
         if (LockService.inst != null) {

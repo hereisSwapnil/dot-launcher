@@ -258,10 +258,25 @@ public final class ConfigManager {
                 ed.putBoolean("screentime", root.optBoolean("show_screentime", true));
             }
 
-            // Gestures: double-tap to lock, swipe gestures
+            // Gestures: double-tap to lock, double back tap, swipe gestures
             if (root.has("double_tap_to_lock")) {
                 boolean dtLock = root.optBoolean("double_tap_to_lock", true);
                 ed.putString("gestureDoubleTap", dtLock ? "lock_screen" : "none");
+            }
+            if (root.has("double_back_tap")) {
+                Object btVal = root.get("double_back_tap");
+                if (btVal instanceof Boolean) {
+                    ed.putString("gestureBackTap", ((Boolean) btVal) ? "screenshot" : "none");
+                } else if (btVal instanceof String) {
+                    ed.putString("gestureBackTap", ((String) btVal).trim());
+                }
+            } else if (root.has("back_tap")) {
+                Object btVal = root.get("back_tap");
+                if (btVal instanceof Boolean) {
+                    ed.putString("gestureBackTap", ((Boolean) btVal) ? "screenshot" : "none");
+                } else if (btVal instanceof String) {
+                    ed.putString("gestureBackTap", ((String) btVal).trim());
+                }
             }
             if (root.has("gestures")) {
                 JSONObject g = root.optJSONObject("gestures");
@@ -272,6 +287,21 @@ public final class ConfigManager {
                             ed.putString("gestureDoubleTap", ((Boolean) dt) ? "lock_screen" : "none");
                         } else {
                             ed.putString("gestureDoubleTap", g.optString("double_tap", "lock_screen"));
+                        }
+                    }
+                    if (g.has("double_back_tap")) {
+                        Object bt = g.get("double_back_tap");
+                        if (bt instanceof Boolean) {
+                            ed.putString("gestureBackTap", ((Boolean) bt) ? "screenshot" : "none");
+                        } else {
+                            ed.putString("gestureBackTap", g.optString("double_back_tap", "none"));
+                        }
+                    } else if (g.has("back_tap")) {
+                        Object bt = g.get("back_tap");
+                        if (bt instanceof Boolean) {
+                            ed.putString("gestureBackTap", ((Boolean) bt) ? "screenshot" : "none");
+                        } else {
+                            ed.putString("gestureBackTap", g.optString("back_tap", "none"));
                         }
                     }
                     if (g.has("swipe_down")) {
@@ -345,7 +375,8 @@ public final class ConfigManager {
             if (zapVal instanceof Boolean) {
                 boolean en = (Boolean) zapVal;
                 ed.putBoolean("zapEnabled", en);
-                if (!en) ed.putString("zapTargets", "");
+                if (!en)
+                    ed.putString("zapTargets", "");
             } else if (zapVal instanceof JSONArray) {
                 JSONArray zapTargets = (JSONArray) zapVal;
                 List<String> list = new ArrayList<>();
@@ -613,8 +644,13 @@ public final class ConfigManager {
                 delayedArr.put(pkgByKey.getOrDefault(k, k.contains("/") ? k.substring(0, k.indexOf('/')) : k));
             }
             root.put("delayed_apps", delayedArr);
-            boolean dtLock = !"none".equalsIgnoreCase(p.getString("gestureDoubleTap", "lock_screen"));
-            root.put("double_tap_to_lock", dtLock);
+            // 4. Gestures
+            JSONObject gesturesObj = new JSONObject();
+            gesturesObj.put("double_tap", p.getString("gestureDoubleTap", "lock_screen"));
+            gesturesObj.put("swipe_down", p.getString("gestureSwipeDown", "notification_shade"));
+            gesturesObj.put("swipe_up", p.getString("gestureSwipeUp", "app_drawer"));
+            gesturesObj.put("double_back_tap", p.getString("gestureBackTap", "none"));
+            root.put("gestures", gesturesObj);
 
             // 4. Bluetooth Zap
             boolean zapEn = p.getBoolean("zapEnabled", true);

@@ -7,7 +7,12 @@
   "clock": "12h",
   "date": "full",
   "screen_time": true,
-  "double_tap_to_lock": true,
+  "gestures": {
+    "double_tap": "lock_screen",
+    "swipe_down": "notification_shade",
+    "swipe_up": "app_drawer",
+    "double_back_tap": "screenshot"
+  },
   "delay_seconds": 5,
   "delayed_apps": [
     "com.instagram.android",
