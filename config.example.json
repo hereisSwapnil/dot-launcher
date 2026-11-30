@@ -1,0 +1,65 @@
+{
+  "theme": "dark",
+  "wallpaper": false,
+  "match_system_wallpaper": false,
+  "font_scale": "medium",
+  "alignment": "left",
+  "clock": "12h",
+  "date": "full",
+  "screen_time": true,
+  "delay_seconds": 5,
+  "delayed_apps": [
+    "com.instagram.android",
+    "com.twitter.android",
+    "com.google.android.youtube",
+    "com.reddit.frontpage"
+  ],
+  "zap_bluetooth": [
+    "Sony WH-1000XM4",
+    "Galaxy Buds Core",
+    "JBL Tune 770NC",
+    "AirPods Pro"
+  ],
+  "delivery_tracking": true,
+  "favorites": [
+    "com.google.android.dialer",
+    "com.google.android.apps.messaging",
+    "com.whatsapp",
+    "com.spotify.music",
+    "com.amazon.kindle"
+  ],
+  "dock": [
+    "com.google.android.dialer",
+    "com.whatsapp::camera",
+    "com.android.chrome"
+  ],
+  "pages": [
+    {
+      "name": "Essentials",
+      "apps": [
+        "com.google.android.gm",
+        "com.google.android.calendar",
+        "com.google.android.apps.photos",
+        "com.google.android.apps.maps"
+      ]
+    },
+    {
+      "name": "Focus",
+      "apps": [
+        "com.notion.id",
+        "com.todoist",
+        "com.slack"
+      ]
+    }
+  ],
+  "hidden_apps": [
+    "com.android.settings",
+    "com.google.android.feedback"
+  ],
+  "custom_labels": {
+    "com.whatsapp": "Chat",
+    "com.spotify.music": "Audio",
+    "com.amazon.kindle": "Read",
+    "com.android.chrome": "Web"
+  }
+}

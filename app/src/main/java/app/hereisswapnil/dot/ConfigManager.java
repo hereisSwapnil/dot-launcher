@@ -149,8 +149,10 @@ public final class ConfigManager {
                 ed.putBoolean("wallpaper", appearance.optBoolean("wallpaper_mode", true));
             }
 
-            if (root.optBoolean("match_system_wallpaper", false)
-                    || (appearance != null && appearance.optBoolean("match_system_wallpaper", false))) {
+            boolean matchWall = root.optBoolean("match_system_wallpaper", false)
+                    || (appearance != null && appearance.optBoolean("match_system_wallpaper", false));
+            ed.putBoolean("matchSystemWallpaper", matchWall);
+            if (matchWall) {
                 final int colorToSet = themeColor;
                 new Thread(() -> {
                     try {
@@ -551,6 +553,9 @@ public final class ConfigManager {
                 root.put("theme", themeIdx == 1 ? "light" : (themeIdx == 2 ? "black" : "dark"));
             }
             root.put("wallpaper", p.getBoolean("wallpaper", false));
+            if (p.getBoolean("matchSystemWallpaper", false)) {
+                root.put("match_system_wallpaper", true);
+            }
             int fontIdx = p.getInt("font", 1);
             root.put("font_scale", fontIdx == 0 ? "small" : (fontIdx == 2 ? "large" : "medium"));
             int alignIdx = p.getInt("align", 0);
