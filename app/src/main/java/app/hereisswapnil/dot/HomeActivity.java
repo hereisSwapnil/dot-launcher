@@ -5,8 +5,10 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.bluetooth.BluetoothAdapter;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
 import android.content.pm.ShortcutInfo;
 import android.graphics.ColorMatrix;
@@ -65,6 +67,9 @@ import app.hereisswapnil.dot.core.action.ActionExecutor;
 import app.hereisswapnil.dot.core.di.AppContainer;
 import app.hereisswapnil.dot.core.model.InstalledApp;
 import app.hereisswapnil.dot.core.platform.LockService;
+import app.hereisswapnil.dot.core.platform.PermissionHelper;
+import app.hereisswapnil.dot.core.preferences.PrefKeys;
+import app.hereisswapnil.dot.core.ui.SetupPromptDialog;
 import app.hereisswapnil.dot.feature.audio.domain.model.HeadsetDevice;
 import app.hereisswapnil.dot.feature.audio.domain.model.HeadsetMode;
 import app.hereisswapnil.dot.feature.audio.domain.repository.AudioRepository;
@@ -82,10 +87,12 @@ import app.hereisswapnil.dot.feature.home.presentation.HomeUiState;
 import app.hereisswapnil.dot.feature.home.presentation.HomeViewModel;
 import app.hereisswapnil.dot.feature.home.presentation.HorizontalPagerController;
 import app.hereisswapnil.dot.feature.home.presentation.widget.ClockWidget;
+import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppRegistry;
 import app.hereisswapnil.dot.feature.orders.presentation.OrderTrackerWidget;
 import app.hereisswapnil.dot.feature.orders.presentation.OrdersViewModel;
 import app.hereisswapnil.dot.feature.settings.domain.repository.SettingsRepository;
 import app.hereisswapnil.dot.feature.settings.presentation.SettingsViewModel;
+import app.hereisswapnil.dot.feature.wellbeing.domain.repository.WellbeingRepository;
 import app.hereisswapnil.dot.feature.wellbeing.presentation.MindfulDelayManager;
 import app.hereisswapnil.dot.feature.wellbeing.presentation.ScreenTimeWidget;
 import app.hereisswapnil.dot.feature.wellbeing.presentation.WellbeingViewModel;
@@ -94,6 +101,8 @@ public class HomeActivity extends Activity {
 
     private static final int GLYPH_INSET = 19;
     private static final int DRAWER = 0, HOME = 1, ICONS = 2;
+    private static final int REQ_BT = 7, REQ_ROLE_HOME = 8;
+    private static final String KEY_SETUP_DISMISSED = "setupSheetDismissed";
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private LauncherApps la;
@@ -136,7 +145,9 @@ public class HomeActivity extends Activity {
     private boolean iconsOpen;
     private boolean dirty = true;
     private boolean resumed;
-    private boolean btAsked;
+    private Dialog setupDialog;
+    private WellbeingRepository wellbeingRepository;
+    private DeliveryAppRegistry deliveryAppRegistry;
 
     private final Object backFromDrawer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             ? (OnBackInvokedCallback) this::showHome : null;
@@ -165,6 +176,8 @@ public class HomeActivity extends Activity {
         ordersVm    = c.createOrdersViewModel();
         wellbeingVm = c.createWellbeingViewModel();
         audioVm     = c.createAudioViewModel();
+        wellbeingRepository = c.wellbeingRepository;
+        deliveryAppRegistry = c.deliveryAppRegistry;
         gestureVm   = c.createGestureViewModel(new ActionExecutor.HostCallbacks() {
             @Override public void openDrawer()   { showDrawer(); }
             @Override public void zapBluetooth() { zap(); }
@@ -227,10 +240,7 @@ public class HomeActivity extends Activity {
         resumed = true;
         restyleIfDirty();
         ordersVm.setObserver(state -> orderWidget.update(state.orders));
-        if (!audioVm.isPermissionGranted() && !btAsked) {
-            btAsked = true;
-            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 7);
-        }
+        runStartupPermissions();
         h.postDelayed(() -> {
             if (resumed) screenTimeWidget.onResume();
         }, 400);
@@ -241,6 +251,10 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        if (setupDialog != null) {
+            setupDialog.dismiss();
+            setupDialog = null;
+        }
         delayManager.cancel();
         screenTimeWidget.onPause();
     }
@@ -275,9 +289,50 @@ public class HomeActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_ROLE_HOME) {
+            homeVm.load();
+        }
+    }
+
+    @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         audioVm.sync();
+    }
+
+    private void runStartupPermissions() {
+        if (drawerOpen || delayManager.isShowing()) return;
+        maybeShowSetupDialog(PrefKeys.prefs(this));
+    }
+
+    private void maybeShowSetupDialog(SharedPreferences prefs) {
+        if (prefs.getBoolean(KEY_SETUP_DISMISSED, false)) return;
+        if (setupDialog != null && setupDialog.isShowing()) return;
+
+        List<SetupPromptDialog.Item> items = PermissionHelper.collectMissingSetupItems(
+                this,
+                wellbeingRepository,
+                deliveryAppRegistry.isEnabled(),
+                REQ_ROLE_HOME,
+                REQ_BT);
+
+        if (items.isEmpty()) {
+            prefs.edit().putBoolean(KEY_SETUP_DISMISSED, true).apply();
+            return;
+        }
+
+        SettingsRepository.AppearanceState appearance = settingsVm.getAppearance();
+        setupDialog = SetupPromptDialog.show(
+                this,
+                fg,
+                bg,
+                appearance.lightSystemBars,
+                items,
+                "Not now",
+                null,
+                () -> prefs.edit().putBoolean(KEY_SETUP_DISMISSED, true).apply());
     }
 
     @Override

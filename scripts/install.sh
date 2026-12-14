@@ -18,6 +18,6 @@ if [ ! -f "$APK_PATH" ]; then
     "$SCRIPT_DIR/build.sh"
 fi
 
-echo "Installing $APK_PATH to connected device..."
-adb install -r -g "$APK_PATH"
+echo "Installing $APK_PATH to primary user (user 0)..."
+adb install --user 0 -r -g "$APK_PATH"
 echo "✓ Installation successful!"

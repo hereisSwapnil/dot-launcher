@@ -23,8 +23,12 @@ case "$ACTION" in
     ;;
   set|*)
     echo "Setting $ACTIVITY as default launcher..."
+    adb shell cmd role add-role-holder --user 0 android.app.role.HOME "$PKG" 2>/dev/null || true
     adb shell cmd package set-home-activity "$ACTIVITY"
     echo "Verification:"
-    adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep "$PKG" && echo "✓ Dot Launcher is now the default launcher!" || echo "Please select Dot Launcher in Settings."
+    adb shell cmd role get-role-holders --user 0 android.app.role.HOME | grep "$PKG" >/dev/null \
+      && adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep "$PKG" \
+      && echo "✓ Dot Launcher is now the default launcher!" \
+      || echo "Please select Dot Launcher in Settings."
     ;;
 esac

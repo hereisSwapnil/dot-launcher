@@ -67,6 +67,10 @@ public final class DeliveryAppRegistry {
         return prefs.getBoolean(KEY_DELIVERY_ENABLED, defaultEnabled);
     }
 
+    public void setEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_DELIVERY_ENABLED, enabled).apply();
+    }
+
     public Map<String, DeliveryAppSpec> loadActiveMap() {
         Map<String, DeliveryAppSpec> map = new LinkedHashMap<>(defaultApps);
 
