@@ -10,8 +10,7 @@
   "gestures": {
     "double_tap": "lock_screen",
     "swipe_down": "notification_shade",
-    "swipe_up": "app_drawer",
-    "double_back_tap": "screenshot"
+    "swipe_up": "app_drawer"
   },
   "delay_seconds": 5,
   "delayed_apps": [

@@ -1,0 +1,20 @@
+{
+  "2e73a4ad-332d-41fc-90e2-16bef06523f2": {
+    "protocol": "samsung",
+    "modes": [
+      { "id": "off", "label": "Off", "code": 0 },
+      { "id": "anc", "label": "ANC", "code": 1 },
+      { "id": "ambient", "label": "Ambient", "code": 2 }
+    ]
+  },
+  "00000000-0000-0000-0099-aabbccddeeff": {
+    "protocol": "airoha",
+    "companion_app": "jbl.stc.com",
+    "modes": [
+      { "id": "off", "label": "Off", "code": 0, "payload": [0, 11] },
+      { "id": "anc", "label": "ANC", "code": 1, "payload": [0, 10, 1, 0] },
+      { "id": "ambient", "label": "Ambient", "code": 10, "payload": [0, 10, 10, 0] },
+      { "id": "talkthru", "label": "TalkThru", "code": 9, "payload": [0, 10, 9, 0] }
+    ]
+  }
+}

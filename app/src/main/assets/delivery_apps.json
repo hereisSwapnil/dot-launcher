@@ -1,0 +1,17 @@
+{
+  "defaults": {
+    "enabled": true,
+    "eta_regex": "(\\d+)\\s*(?:-\\s*\\d+\\s*)?min"
+  },
+  "apps": {
+    "com.application.zomato": {},
+    "com.grofers.customerapp": {},
+    "com.blinkit.bistro": {},
+    "in.swiggy.android": {},
+    "in.swiggy.android.toing": {},
+    "com.swishapp": {},
+    "com.bigbasket.mobileapp": {},
+    "com.ownly.customer": {},
+    "com.zeptoconsumerapp": {}
+  }
+}

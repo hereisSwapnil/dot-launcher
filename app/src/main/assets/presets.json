@@ -1,0 +1,71 @@
+{
+  "defaults": {
+    "theme": "dark",
+    "font_scale": "medium",
+    "alignment": "left",
+    "wallpaper": true,
+    "show_clock": true,
+    "clock_12h": "h:mm",
+    "clock_24h": "H:mm",
+    "show_date": true,
+    "date_format": "EEEE, d MMMM",
+    "delay_seconds": 5,
+    "strict_delay": false,
+    "screen_time": true,
+    "icon_saturation": 0.3,
+    "icon_alpha": 0.78,
+    "zap_enabled": true,
+    "zap_prefer_last": true
+  },
+  "themes": [
+    {
+      "id": "dark",
+      "label": "Dark",
+      "bg": "#121212",
+      "fg": "#EEEEEE",
+      "light_system_bars": false
+    },
+    {
+      "id": "light",
+      "label": "Light",
+      "bg": "#FAFAFA",
+      "fg": "#111111",
+      "light_system_bars": true
+    },
+    {
+      "id": "black",
+      "label": "Black (AMOLED)",
+      "bg": "#000000",
+      "fg": "#DDDDDD",
+      "light_system_bars": false,
+      "aliases": ["amoled"]
+    }
+  ],
+  "font_scales": [
+    { "id": "small",  "label": "Small",  "scale": 0.85 },
+    { "id": "medium", "label": "Medium", "scale": 1.0  },
+    { "id": "large",  "label": "Large",  "scale": 1.2  }
+  ],
+  "alignments": [
+    { "id": "left",   "label": "Left",   "gravity": "start"  },
+    { "id": "center", "label": "Center", "gravity": "center" },
+    { "id": "right",  "label": "Right",  "gravity": "end"    }
+  ],
+  "delay_presets": [3, 5, 10],
+  "clock_formats": {
+    "12h": "h:mm",
+    "12": "h:mm",
+    "ampm": "h:mm a",
+    "12h_ampm": "h:mm a",
+    "24h": "H:mm",
+    "24": "H:mm",
+    "military": "H:mm",
+    "24h_pad": "HH:mm"
+  },
+  "date_formats": {
+    "full": "EEEE, d MMMM",
+    "short": "EEE, d MMM",
+    "numeric": "d/MM/yyyy",
+    "iso": "yyyy-MM-dd"
+  }
+}

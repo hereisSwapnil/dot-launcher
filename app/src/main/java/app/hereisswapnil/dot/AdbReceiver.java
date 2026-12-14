@@ -3,29 +3,30 @@ package app.hereisswapnil.dot;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.pm.ShortcutInfo;
+import android.os.Process;
 import android.util.Log;
 
+import java.io.File;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+
+import app.hereisswapnil.dot.core.config.AppKeyResolver;
+import app.hereisswapnil.dot.core.config.ConfigManager;
+import app.hereisswapnil.dot.core.di.AppContainer;
+import app.hereisswapnil.dot.feature.home.data.datasource.ShortcutDataSource;
+import app.hereisswapnil.dot.feature.home.domain.model.IconPage;
+import app.hereisswapnil.dot.feature.home.domain.repository.HomeRepository;
 
 /**
  * Layout control from a computer. Protected by android.permission.DUMP, which only the adb shell
  * and the system hold, so other apps can't send it.
- *
- *   adb shell am broadcast -n app.hereisswapnil.dot/.AdbReceiver -a app.hereisswapnil.dot.SET_PAGE \
- *       --es name Food --es apps in.swiggy.android,com.application.zomato
- *   ... -a app.hereisswapnil.dot.SET_PAGE --es name Food --ez delete true
- *   ... -a app.hereisswapnil.dot.SET_HOME --es apps com.whatsapp,com.fampay.in
- *
- * SET_PAGE creates the page if no page has that name, otherwise replaces its apps.
  */
 public class AdbReceiver extends BroadcastReceiver {
     static final String TAG = "DotLayout";
 
-    @Override public void onReceive(Context c, Intent i) {
+    @Override
+    public void onReceive(Context c, Intent i) {
         PendingResult done = goAsync();
         new Thread(() -> {
             try {
@@ -42,107 +43,125 @@ public class AdbReceiver extends BroadcastReceiver {
         String action = i.getAction();
         if (action == null) return;
 
+        AppContainer container = DotApp.from(c);
+        ConfigManager configManager = container.configManager;
+
         if (action.endsWith(".APPLY_CONFIG")) {
             String json = i.getStringExtra("json");
             if (json != null && !json.trim().isEmpty()) {
-                boolean ok = ConfigManager.apply(c, json);
+                boolean ok = configManager.apply(c, json);
                 Log.i(TAG, "APPLY_CONFIG (inline json): " + (ok ? "success" : "failed"));
                 return;
             }
             String path = i.getStringExtra("path");
-            java.io.File file = path != null ? new java.io.File(path)
-                    : new java.io.File(c.getExternalFilesDir(null), "config.json");
-            boolean ok = ConfigManager.applyFile(c, file);
+            File file = path != null ? new File(path)
+                    : new File(c.getExternalFilesDir(null), "config.json");
+            boolean ok = configManager.applyFile(c, file);
             Log.i(TAG, "APPLY_CONFIG (" + file.getAbsolutePath() + "): " + (ok ? "success" : "failed"));
             return;
         }
 
         if (action.endsWith(".EXPORT_CONFIG")) {
             String path = i.getStringExtra("path");
-            java.io.File file = path != null ? new java.io.File(path)
-                    : new java.io.File(c.getExternalFilesDir(null), "config.json");
-            boolean ok = ConfigManager.exportFile(c, file);
+            File file = path != null ? new File(path)
+                    : new File(c.getExternalFilesDir(null), "config.json");
+            boolean ok = configManager.exportFile(c, file);
             Log.i(TAG, "EXPORT_CONFIG (" + file.getAbsolutePath() + "): " + (ok ? "success" : "failed"));
             return;
         }
 
-        SharedPreferences p = App.prefs(c);
-        Map<String, String> keyByPkg = new HashMap<>();
-        for (App a : App.load(c)) keyByPkg.putIfAbsent(a.pkg, a.key); // personal profile is listed first
-        List<String> keys = new ArrayList<>();
-        String apps = i.getStringExtra("apps");
-        if (apps != null) for (String pkg : apps.split(",")) {
-            String k = keyByPkg.get(pkg.trim());
-            if (k == null) Log.w(TAG, "not installed or not launchable: " + pkg);
-            else if (!keys.contains(k)) keys.add(k);
-        }
-
         if (action.endsWith(".LIST_SHORTCUTS")) {
             String pkg = i.getStringExtra("pkg");
-            for (android.content.pm.ShortcutInfo si : Dock.forApp(c, pkg, android.os.Process.myUserHandle()))
-                Log.i(TAG, "shortcut " + pkg + "::" + si.getId() + " | " + Dock.label(si));
+            for (ShortcutInfo si : ShortcutDataSource.forApp(c, pkg, Process.myUserHandle())) {
+                Log.i(TAG, "shortcut " + pkg + "::" + si.getId() + " | " + ShortcutDataSource.label(si));
+            }
             return;
         }
 
+        AppKeyResolver resolver = new AppKeyResolver(container.appRepository.getAllApps());
+        HomeRepository homeRepo = container.homeRepository;
+
+        List<String> keys = new ArrayList<>();
+        String apps = i.getStringExtra("apps");
+        if (apps != null) {
+            for (String pkg : apps.split(",")) {
+                String k = resolver.resolveAppKey(pkg.trim());
+                if (k == null) Log.w(TAG, "not installed or not launchable: " + pkg);
+                else if (!keys.contains(k)) keys.add(k);
+            }
+        }
+
         if (action.endsWith(".SET_DOCK")) {
-            // --es items "pkg,pkg::shortcutId" (app, or one of its shortcuts)
             List<String> out = new ArrayList<>();
             String items = i.getStringExtra("items");
-            if (items != null) for (String it : items.split(",")) {
-                String[] pp = it.trim().split("::", 2);
-                if (pp.length == 1) {
-                    String k = keyByPkg.get(pp[0]);
-                    if (k != null) out.add(k); else Log.w(TAG, "no app " + pp[0]);
-                    continue;
+            if (items != null) {
+                for (String it : items.split(",")) {
+                    String[] pp = it.trim().split("::", 2);
+                    if (pp.length == 1) {
+                        String k = resolver.resolveAppKey(pp[0]);
+                        if (k != null) out.add(k);
+                        else Log.w(TAG, "no app " + pp[0]);
+                        continue;
+                    }
+                    boolean found = false;
+                    for (ShortcutInfo si : ShortcutDataSource.forApp(c, pp[0], Process.myUserHandle())) {
+                        if (si.getId().equals(pp[1])) {
+                            out.add(ShortcutDataSource.entry(si, c));
+                            found = true;
+                        }
+                    }
+                    if (!found) Log.w(TAG, "no shortcut " + it);
                 }
-                boolean found = false;
-                for (android.content.pm.ShortcutInfo si : Dock.forApp(c, pp[0], android.os.Process.myUserHandle()))
-                    if (si.getId().equals(pp[1])) { out.add(Dock.entry(si, c)); found = true; }
-                if (!found) Log.w(TAG, "no shortcut " + it);
             }
-            App.saveKeys(p, "dock", out.subList(0, Math.min(out.size(), HomeActivity.MAX_DOCK)));
+            homeRepo.saveDockEntries(out.subList(0, Math.min(out.size(), Configs.MAX_DOCK)));
             Log.i(TAG, "dock: " + out.size() + " items");
             return;
         }
 
-        if (action.endsWith(".SET_PODBAR_CODE")) {
-            // --es code 123456  (PodBar's pairing code, so zap can ask the Macs to release Buds)
-            p.edit().putString("podbarCode", i.getStringExtra("code")).apply();
-            Log.i(TAG, "podbar code set");
-            return;
-        }
-
         if (action.endsWith(".SET_HOME")) {
-            App.saveKeys(p, "favs", keys.subList(0, Math.min(keys.size(), HomeActivity.MAX_FAVS)));
+            homeRepo.saveFavoriteKeys(keys.subList(0, Math.min(keys.size(), Configs.MAX_FAVORITES)));
             Log.i(TAG, "home: " + keys.size() + " apps");
             return;
         }
 
         String name = i.getStringExtra("name");
-        if (name == null || name.trim().isEmpty()) { Log.w(TAG, "missing --es name"); return; }
+        if (name == null || name.trim().isEmpty()) {
+            Log.w(TAG, "missing --es name");
+            return;
+        }
         name = name.trim();
-        List<String> pages = App.pages(p);
-        String id = null;
-        for (String pid : pages) if (App.pageName(p, pid).equalsIgnoreCase(name)) id = pid;
+        List<IconPage> pages = homeRepo.getIconPages();
+        IconPage matched = null;
+        for (IconPage page : pages) {
+            if (page.name.equalsIgnoreCase(name)) {
+                matched = page;
+                break;
+            }
+        }
 
         if (i.getBooleanExtra("delete", false)) {
-            if (id == null || pages.size() == 1) { Log.w(TAG, "can't delete " + name); return; }
-            pages.remove(id);
-            p.edit().putString("pages", String.join("\n", pages))
-                    .remove(App.listKey(id)).remove("pagename:" + id).apply();
+            if (matched == null || pages.size() == 1) {
+                Log.w(TAG, "can't delete " + name);
+                return;
+            }
+            homeRepo.deletePage(matched.id);
             Log.i(TAG, "deleted page " + name);
             return;
         }
 
-        if (id == null) {
-            // Reuse the untouched default page instead of leaving an empty "Apps" page around.
-            if (pages.size() == 1 && App.keys(p, App.listKey(pages.get(0))).isEmpty()) id = pages.get(0);
-            else { id = Long.toString(System.currentTimeMillis(), 36); pages.add(id); }
+        String targetId;
+        if (matched == null) {
+            if (pages.size() == 1 && pages.get(0).appKeys.isEmpty()) {
+                targetId = pages.get(0).id;
+                homeRepo.renamePage(targetId, name);
+            } else {
+                targetId = homeRepo.createPageAfter(pages.size() - 1, name);
+            }
+        } else {
+            targetId = matched.id;
+            homeRepo.renamePage(targetId, name);
         }
-        p.edit().putString("pages", String.join("\n", pages))
-                .putString("pagename:" + id, name)
-                .putString(App.listKey(id), String.join("\n", keys.subList(0, Math.min(keys.size(), HomeActivity.MAX_ICONS))))
-                .apply();
+        homeRepo.savePageApps(targetId, keys.subList(0, Math.min(keys.size(), Configs.MAX_ICONS_PER_PAGE)));
         Log.i(TAG, "page " + name + ": " + keys.size() + " apps");
     }
 }
