@@ -1,0 +1,4 @@
+storeFile=keys/dot-release.jks
+storePassword=replace_with_your_keystore_password
+keyAlias=dot
+keyPassword=replace_with_your_key_password

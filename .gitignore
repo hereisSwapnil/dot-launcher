@@ -11,3 +11,12 @@
 
 .local
 docs
+key.properties
+dot-signing.properties
+keys/
+*.jks
+*.keystore
+*.key
+*.pem
+*.apk
+*.aab
