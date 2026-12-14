@@ -1,0 +1,83 @@
+[
+  {
+    "type": "DOUBLE_TAP",
+    "config_key": "double_tap",
+    "pref_key": "gestureDoubleTap",
+    "default_action": "lock_screen",
+    "bool_true_action": "lock_screen",
+    "top_level_aliases": ["double_tap_to_lock"],
+    "nested_aliases": []
+  },
+  {
+    "type": "SWIPE_DOWN",
+    "config_key": "swipe_down",
+    "pref_key": "gestureSwipeDown",
+    "default_action": "notification_shade",
+    "bool_true_action": "notification_shade",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  },
+  {
+    "type": "SWIPE_UP",
+    "config_key": "swipe_up",
+    "pref_key": "gestureSwipeUp",
+    "default_action": "app_drawer",
+    "bool_true_action": "app_drawer",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  },
+  {
+    "type": "SWIPE_LEFT",
+    "config_key": "swipe_left",
+    "pref_key": "gestureSwipeLeft",
+    "default_action": "none",
+    "bool_true_action": "none",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  },
+  {
+    "type": "SWIPE_RIGHT",
+    "config_key": "swipe_right",
+    "pref_key": "gestureSwipeRight",
+    "default_action": "none",
+    "bool_true_action": "none",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  },
+  {
+    "type": "TWO_FINGER_DOWN",
+    "config_key": "two_finger_down",
+    "pref_key": "gestureTwoFingerSwipeDown",
+    "default_action": "quick_settings",
+    "bool_true_action": "quick_settings",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  },
+  {
+    "type": "TWO_FINGER_UP",
+    "config_key": "two_finger_up",
+    "pref_key": "gestureTwoFingerSwipeUp",
+    "default_action": "recents",
+    "bool_true_action": "recents",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  },
+  {
+    "type": "LONG_PRESS",
+    "config_key": "long_press",
+    "pref_key": "gestureLongPress",
+    "default_action": "settings",
+    "bool_true_action": "settings",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  },
+  {
+    "type": "PINCH_IN",
+    "config_key": "pinch_in",
+    "pref_key": "gesturePinchIn",
+    "default_action": "none",
+    "bool_true_action": "none",
+    "top_level_aliases": [],
+    "nested_aliases": []
+  }
+]
