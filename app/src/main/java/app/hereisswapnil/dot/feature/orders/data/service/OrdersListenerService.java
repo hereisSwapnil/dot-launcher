@@ -4,7 +4,7 @@ import android.app.Notification;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
-import android.util.Log;
+
 
 import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppRegistry;
 import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppSpec;
@@ -65,7 +65,7 @@ public class OrdersListenerService extends NotificationListenerService {
         if (spec == null) return;
 
         Notification no = n.getNotification();
-        if (no == null) return;
+        if (no == null || !n.isOngoing()) return;
         Bundle x = no.extras;
         if (x == null) return;
 
@@ -77,15 +77,9 @@ public class OrdersListenerService extends NotificationListenerService {
         int cur = x.getInt(Notification.EXTRA_PROGRESS);
         boolean indet = x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE);
 
-        Log.i("DotOrders", n.getPackageName() + " ongoing=" + n.isOngoing() + " cat=" + no.category
-                + " progress=" + cur + "/" + max + (indet ? " indet" : "")
-                + " custom=" + (no.contentView != null) + " | " + text);
-
-        if (!n.isOngoing()) return;
-
         int mins = spec.parseMinutes(text);
         float progress = max > 0 && !indet ? Math.min(1f, cur / (float) max) : -1f;
 
-        dataSource.put(n.getKey(), new DeliveryOrder(n.getPackageName(), mins, progress, no.contentIntent));
+        dataSource.put(n.getKey(), new DeliveryOrder(n.getPackageName(), mins, progress, no.contentIntent, n.getPostTime()));
     }
 }

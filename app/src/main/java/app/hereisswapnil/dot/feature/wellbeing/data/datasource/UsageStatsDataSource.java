@@ -31,72 +31,50 @@ public class UsageStatsDataSource {
      * Excludes this launcher's own package. Returns an empty map if permission denied.
      */
     public java.util.Map<String, Long> queryUsageMs(int hours) {
-        java.util.Map<String, Long> result = new java.util.HashMap<>();
-        if (!isGranted()) return result;
-        long now  = System.currentTimeMillis();
-        long from = now - (long) hours * 3_600_000L;
-        String self = context.getPackageName();
-        UsageEvents events = context.getSystemService(UsageStatsManager.class)
-                .queryEvents(from, now);
-        UsageEvents.Event e = new UsageEvents.Event();
-        java.util.Map<String, Long> lastResume = new java.util.HashMap<>();
-        while (events.hasNextEvent()) {
-            events.getNextEvent(e);
-            String pkg  = e.getPackageName();
-            long   ts   = e.getTimeStamp();
-            int    type = e.getEventType();
-            if (self.equals(pkg)) continue;
-            if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
-                lastResume.put(pkg, ts);
-            } else if (type == UsageEvents.Event.ACTIVITY_PAUSED) {
-                Long start = lastResume.remove(pkg);
-                if (start != null) {
-                    result.merge(pkg, ts - start, Long::sum);
-                }
-            }
-        }
-        // Add still-running apps
-        for (java.util.Map.Entry<String, Long> en : lastResume.entrySet()) {
-            result.merge(en.getKey(), now - en.getValue(), Long::sum);
-        }
-        return result;
+        long now = System.currentTimeMillis();
+        return usage(now - hours * 3_600_000L, now);
     }
 
-    /** Returns total foreground milliseconds since midnight, excluding this launcher. */
-    public long todayMs() {
-        Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.HOUR_OF_DAY, 0);
-        cal.set(Calendar.MINUTE, 0);
-        cal.set(Calendar.SECOND, 0);
-        cal.set(Calendar.MILLISECOND, 0);
+    public java.util.Map<String,Long> day(int daysAgo) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_YEAR,-daysAgo);
+        c.set(Calendar.HOUR_OF_DAY,0);
+        c.set(Calendar.MINUTE,0);
+        c.set(Calendar.SECOND,0);
+        c.set(Calendar.MILLISECOND,0);
+        long start = c.getTimeInMillis();
+        c.add(Calendar.DAY_OF_YEAR,1);
+        return usage(start,Math.min(System.currentTimeMillis(),c.getTimeInMillis()));
+    }
 
-        long now = System.currentTimeMillis();
+    /** Credit a single foreground app, clipping sessions across midnight. */
+    private java.util.Map<String,Long> usage(long from, long until) {
+        java.util.Map<String,Long> totals = new java.util.HashMap<>();
+        if (!isGranted()) return totals;
         UsageEvents events = context.getSystemService(UsageStatsManager.class)
-                .queryEvents(cal.getTimeInMillis(), now);
-
-        UsageEvents.Event e    = new UsageEvents.Event();
-        String            self = context.getPackageName();
-        String            cur  = null;
-        long              since = 0, total = 0;
-
+                .queryEvents(from - 86_400_000L,until);
+        if (events == null) return totals;
+        UsageEvents.Event e = new UsageEvents.Event();
+        String active = null;
+        long since = from;
         while (events.hasNextEvent()) {
             events.getNextEvent(e);
-            int  type = e.getEventType();
-            long ts   = e.getTimeStamp();
-
-            if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
-                if (cur != null) total += ts - since;
-                cur   = e.getPackageName().equals(self) ? null : e.getPackageName();
-                since = ts;
-            } else if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE
-                    || (type == UsageEvents.Event.ACTIVITY_PAUSED
-                        && e.getPackageName().equals(cur))) {
-                if (cur != null) total += ts - since;
-                cur = null;
-            }
+            int type = e.getEventType();
+            boolean resume = type == UsageEvents.Event.ACTIVITY_RESUMED;
+            if (!resume && type != UsageEvents.Event.SCREEN_NON_INTERACTIVE
+                    && type != UsageEvents.Event.DEVICE_SHUTDOWN
+                    && !(type == UsageEvents.Event.ACTIVITY_PAUSED && e.getPackageName().equals(active))) continue;
+            long ts = Math.max(e.getTimeStamp(),from);
+            if (active != null && ts > since) totals.merge(active,ts-since,Long::sum);
+            active = resume && !context.getPackageName().equals(e.getPackageName()) ? e.getPackageName() : null;
+            since = ts;
         }
-        if (cur != null) total += now - since;
-        return total;
+        if (active != null && until > since) totals.merge(active,until-since,Long::sum);
+        return totals;
+    }
+
+    public long todayMs() {
+        return day(0).values().stream().mapToLong(Long::longValue).sum();
     }
 
     public static String format(long ms) {

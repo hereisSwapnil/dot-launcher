@@ -64,3 +64,7 @@ grant-perms:
 # Clean build cache and temporary files
 clean:
     @./scripts/clean.sh
+
+# Validate and preview a config on the connected device without applying it
+preview config="":
+    @./scripts/preview_config.sh {{config}}

@@ -13,6 +13,7 @@ public final class MindfulDelayManager {
     private final Dialog dialog;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable countdown;
+    private app.hereisswapnil.dot.core.ui.DotSheet choice;
 
     public MindfulDelayManager(TextView overlay) {
         this.overlay = overlay;
@@ -21,7 +22,7 @@ public final class MindfulDelayManager {
         dialog.setOnCancelListener(ignored -> cancel());
     }
 
-    public void start(int delaySec, boolean strict, String label, Runnable launch) {
+    public void start(int delaySec, boolean strict, boolean confirm, String label, Runnable launch) {
         if (isShowing()) return;
         dialog.setCancelable(!strict);
         overlay.setOnClickListener(strict ? null : v -> cancel());
@@ -33,7 +34,13 @@ public final class MindfulDelayManager {
                 if (countdown != this || !isShowing()) return;
                 if (left <= 0) {
                     cancel();
-                    launch.run();
+                    if (confirm) {
+                        var prompt = new app.hereisswapnil.dot.core.ui.DotSheet(overlay.getContext(),"Open " + label + "?");
+                        choice = prompt;
+                        prompt.action("Go back",() -> {});
+                        prompt.primary("Open",() -> { prompt.dismiss(); launch.run(); });
+                        prompt.show();
+                    } else launch.run();
                     return;
                 }
                 overlay.setText(overlay.getResources().getString(
@@ -48,9 +55,11 @@ public final class MindfulDelayManager {
         if (countdown != null) handler.removeCallbacks(countdown);
         countdown = null;
         dialog.dismiss();
+        if (choice != null) choice.dismiss();
+        choice = null;
     }
 
     public boolean isShowing() {
-        return dialog.isShowing();
+        return dialog.isShowing() || (choice != null && choice.isShowing());
     }
 }

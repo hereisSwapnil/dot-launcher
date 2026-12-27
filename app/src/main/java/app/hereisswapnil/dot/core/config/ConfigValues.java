@@ -7,6 +7,10 @@ import org.json.JSONObject;
 public final class ConfigValues {
     private ConfigValues() {}
 
+    public static void warn(android.content.SharedPreferences.Editor editor, String message) {
+        if (editor instanceof ConfigPreview) ((ConfigPreview) editor).warn(message);
+    }
+
     public static void expect(JSONObject object, String key, Class<?>... types) {
         if (object == null || !object.has(key)) return;
         Object value = object.opt(key);

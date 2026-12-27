@@ -52,18 +52,14 @@ public final class FavoritesConfigSection implements ConfigSection {
 
             JSONArray dockArr = new JSONArray();
             for (String d : ds.loadDockKeys()) {
-                if (ShortcutDataSource.isShortcut(d)) {
-                    String[] parts = d.split("\t");
-                    dockArr.put(parts[0] + "::" + parts[1]);
-                } else {
-                    dockArr.put(resolver.toExportIdentifier(d));
-                }
+                dockArr.put(d);
             }
             out.put("dock", dockArr);
 
             JSONArray pagesArr = new JSONArray();
             for (String pid : ds.loadPageIds()) {
                 JSONObject page = new JSONObject();
+                page.put("id", pid);
                 page.put("name", ds.loadPageName(pid));
                 JSONArray appArr = new JSONArray();
                 for (String k : ds.loadKeyList(HomeLocalDataSource.pageListKey(pid))) {
@@ -73,7 +69,7 @@ public final class FavoritesConfigSection implements ConfigSection {
                 pagesArr.put(page);
             }
             out.put("pages", pagesArr);
-        } catch (Exception ignored) {}
+        } catch (Exception e) { throw new IllegalStateException("Incomplete export", e); }
         return out;
     }
 
@@ -88,8 +84,11 @@ public final class FavoritesConfigSection implements ConfigSection {
         List<String> keys = new ArrayList<>();
         for (int i = 0; i < favs.length(); i++) {
             String k = resolver.resolveAppKey(favs.optString(i, "").trim());
-            if (k != null && !keys.contains(k)) keys.add(k);
+            if (k == null) ConfigValues.warn(ed,"Unavailable favorite " + favs.optString(i));
+            else if (keys.contains(k)) ConfigValues.warn(ed,"Duplicate favorite " + favs.optString(i));
+            else keys.add(k);
         }
+        if (keys.size() > Configs.MAX_FAVORITES) ConfigValues.warn(ed,"Only the first " + Configs.MAX_FAVORITES + " entries will fit");
         if (keys.size() > Configs.MAX_FAVORITES) keys = keys.subList(0, Configs.MAX_FAVORITES);
         ed.putString(HomeLocalDataSource.KEY_FAVORITES, String.join("\n", keys));
     }
@@ -104,10 +103,16 @@ public final class FavoritesConfigSection implements ConfigSection {
 
         List<String> entries = new ArrayList<>();
         for (int i = 0; i < dock.length(); i++) {
+            int count = entries.size();
             Object obj = dock.opt(i);
             if (obj instanceof String) {
                 String item = ((String) obj).trim();
                 if (ShortcutDataSource.isShortcut(item)) {
+                    String[] fields = item.split("\t", -1);
+                    if (fields.length != 3 || item.contains("\n") || fields[0].isEmpty()
+                            || fields[1].isEmpty() || !fields[2].matches("[0-9]+"))
+                        throw new IllegalArgumentException("Invalid shortcut");
+                    Long.parseLong(fields[2]);
                     entries.add(item);
                 } else if (item.contains("::")) {
                     String[] pp = item.split("::", 2);
@@ -132,7 +137,9 @@ public final class FavoritesConfigSection implements ConfigSection {
             } else {
                 throw new IllegalArgumentException("Invalid dock entry at index " + i);
             }
+            if (entries.size() == count) ConfigValues.warn(ed,"Unavailable dock entry " + (i + 1));
         }
+        if (entries.size() > Configs.MAX_DOCK) ConfigValues.warn(ed,"Only the first " + Configs.MAX_DOCK + " entries will fit");
         if (entries.size() > Configs.MAX_DOCK) entries = entries.subList(0, Configs.MAX_DOCK);
         ed.putString(HomeLocalDataSource.KEY_DOCK, String.join("\n", entries));
     }
@@ -165,9 +172,12 @@ public final class FavoritesConfigSection implements ConfigSection {
             if (apps != null) {
                 for (int j = 0; j < apps.length(); j++) {
                     String k = resolver.resolveAppKey(apps.optString(j, "").trim());
-                    if (k != null && !pageKeys.contains(k)) pageKeys.add(k);
+                    if (k == null) ConfigValues.warn(ed,"Unavailable on " + name + " · " + apps.optString(j));
+                    else if (pageKeys.contains(k)) ConfigValues.warn(ed,"Duplicate on " + name);
+                    else pageKeys.add(k);
                 }
             }
+            if (pageKeys.size() > Configs.MAX_ICONS_PER_PAGE) ConfigValues.warn(ed,"Only the first " + Configs.MAX_ICONS_PER_PAGE + " entries will fit");
             if (pageKeys.size() > Configs.MAX_ICONS_PER_PAGE) {
                 pageKeys = pageKeys.subList(0, Configs.MAX_ICONS_PER_PAGE);
             }

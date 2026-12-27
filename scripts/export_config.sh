@@ -12,15 +12,22 @@ fi
 
 DEST_FILE="${1:-$REPO_ROOT/.local/config.json}"
 PKG="app.hereisswapnil.dot"
-DEVICE_CONFIG="/sdcard/Android/data/$PKG/files/config.json"
-
-echo "--> Triggering EXPORT_CONFIG on device..."
-adb shell am broadcast -n "$PKG/.AdbReceiver" -a "$PKG.EXPORT_CONFIG" > /dev/null 2>&1 || true
-
-sleep 0.5
-
-echo "--> Pulling live config to $DEST_FILE..."
+DEVICE_CONFIG="/sdcard/Android/data/$PKG/files/export-$$-$RANDOM.json"
 mkdir -p "$(dirname "$DEST_FILE")"
-adb pull "$DEVICE_CONFIG" "$DEST_FILE"
-
-echo "✓ Config exported successfully to $DEST_FILE!"
+tmp=$(mktemp "$DEST_FILE.XXXXXX")
+cleanup() {
+    rm -f "$tmp"
+    adb shell rm -f "$DEVICE_CONFIG" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+response=$(adb shell am broadcast -n "$PKG/.AdbReceiver" -a "$PKG.EXPORT_CONFIG" --es path "$DEVICE_CONFIG")
+if [[ "$response" != *'result=1, data="EXPORTED"'* ]]; then
+    echo "Export not confirmed. Existing backup preserved." >&2
+    exit 1
+fi
+adb pull "$DEVICE_CONFIG" "$tmp"
+python3 -c 'import json,sys
+with open(sys.argv[1]) as f: data=json.load(f)
+if not isinstance(data,dict) or not all(isinstance(data.get(k),list) for k in ["favorites","pages","dock"]): sys.exit("Incomplete export")' "$tmp"
+mv "$tmp" "$DEST_FILE"
+echo "Configuration exported to $DEST_FILE"

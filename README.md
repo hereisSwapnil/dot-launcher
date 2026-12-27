@@ -46,13 +46,23 @@ Measured directly from on-device Android `UsageStatsManager` history:
 | To do this | Gesture |
 | --- | --- |
 | Reorder favorites | Hold a name until it lifts, drag up or down, then release. |
-| Reorder icons | Hold an icon and drag to a new position on the same page. Nearby icons move to preview the order. |
-| Open the app menu | Hold and release without moving. Choose **Move** to reorder one step at a time, or **More** for icon pages, bottom bar, app info and uninstall. |
-| Find an app | Swipe up and type its original or custom name. Go opens the bold first match. A blank search or no matches opens nothing. |
-| Pause before launching | Long-press an app and choose **Add mindful delay**. Tap the countdown or press Back to cancel in normal mode. |
-| Open Dot settings | Long-press an empty area of Home. |
+| Reorder icons | Hold an icon, then drag within a page or pause at a side edge to preview an adjacent page. Release to move it. |
+| Arrange the bottom bar | Hold and drag an app or shortcut. Moves save silently. Long-press an app or shortcut and select **Undo** to reverse the latest eligible edit. |
+| See all pages | Hold empty space on Home or an app page, or tap a page title. Swipe across the zoomed-out previews. Tap the center preview or checkmark to open it. |
+| Reorder pages | Hold a centered app page and drag left or right by one position. You can keep dragging after the initial hold. Home stays first. |
+| Manage pages | In the overview, use the plus to add a page, the pencil to rename, the bin to delete, or the curved arrow to undo an eligible edit. |
+| Manage an app | Hold and release without moving. Tap **Pin** or **Unpin** for Home, **Pages** for icon pages, or **Dock** for apps and shortcuts. **Earlier** and **Later** move an item one slot. |
+| Find an app | Swipe up and type its original or custom name. Go opens the bold first match. The first app can also offer up to two shortcuts. A blank search or no matches opens nothing. |
+| Pause before launching | Long-press an app and choose **Delay**. Choose a per-app duration or leave it blank for the default. Enable **Ask before opening** for a second choice after the pause. |
+| Open Dot settings | Hold empty space, then tap the gear in the overview. |
 
-Dragging changes the order within a list or page. To put an app on another page, use **More → Icon pages…**. To keep your changes when applying a config later, export the current layout first.
+On an icon page, **Move** transfers the icon to another page. **Pages** lets you select several pages at once. Full pages are dimmed unless the app is already there. Tap **Save** to apply the selection or Back to discard it. Cross-page moves append to the destination. Export the current layout before applying a configuration.
+
+Tap screen time to see today’s top apps and the past seven days. In Dot settings, tap a theme, text size, alignment or icon style to apply it immediately. Use **Gestures → Try gestures** to practice without triggering actions.
+
+To hide an app from the drawer, hold it there and choose **Hide**. To bring it back, open **Hidden apps** in Settings, clear its checkmark and tap **Save**. Hidden apps appear first. Searching keeps your pending selections.
+
+Switch between Personal, Work and Evening under **Saved layout**. Each new layout starts as a copy of the active one. The optional daily schedule uses local time and refreshes when Home is active. Selecting a layout manually disables scheduling.
 
 ## Build and install
 

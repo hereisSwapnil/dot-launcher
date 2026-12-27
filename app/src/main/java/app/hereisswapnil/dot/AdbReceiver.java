@@ -31,7 +31,20 @@ public class AdbReceiver extends BroadcastReceiver {
         PendingResult done = goAsync();
         new Thread(() -> {
             try {
-                if (i.getAction() != null && i.getAction().endsWith(".APPLY_CONFIG")) {
+                String action = i.getAction();
+                if (action == null) return;
+                if (action.endsWith(".PREVIEW_CONFIG") || action.endsWith(".EXPORT_CONFIG")) {
+                    String path = i.getStringExtra("path");
+                    File file = path == null ? new File(c.getExternalFilesDir(null), "config.json") : new File(path);
+                    ConfigManager manager = DotApp.from(c).configManager;
+                    if (action.endsWith(".PREVIEW_CONFIG")) {
+                        String changes = manager.preview(c, file);
+                        if (ordered) done.setResult(1, "PREVIEW " + changes, null);
+                    } else {
+                        boolean ok = manager.exportFile(c, file);
+                        if (ordered) done.setResult(ok ? 1 : 0, ok ? "EXPORTED" : "EXPORT_FAILED", null);
+                    }
+                } else if (action.endsWith(".APPLY_CONFIG")) {
                     ConfigManager.ApplyResult result = applyConfig(c, i);
                     Log.i(TAG, "APPLY_CONFIG " + result);
                     if (ordered) {
@@ -64,17 +77,6 @@ public class AdbReceiver extends BroadcastReceiver {
         if (action == null) return;
 
         AppContainer container = DotApp.from(c);
-        ConfigManager configManager = container.configManager;
-
-        if (action.endsWith(".EXPORT_CONFIG")) {
-            String path = i.getStringExtra("path");
-            File file = path != null ? new File(path)
-                    : new File(c.getExternalFilesDir(null), "config.json");
-            boolean ok = configManager.exportFile(c, file);
-            Log.i(TAG, "EXPORT_CONFIG (" + file.getAbsolutePath() + "): " + (ok ? "success" : "failed"));
-            return;
-        }
-
         if (action.endsWith(".LIST_SHORTCUTS")) {
             String pkg = i.getStringExtra("pkg");
             for (ShortcutInfo si : ShortcutDataSource.forApp(c, pkg, Process.myUserHandle())) {

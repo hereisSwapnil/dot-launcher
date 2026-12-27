@@ -21,6 +21,7 @@ public class ClockWidget implements HomeWidget {
     private final TextClock    clockView;
     private final TextClock    dateView;
 
+    private final android.widget.TextView alarm;
     private boolean showClock     = true;
     private String  clockFormat12 = "";
     private String  clockFormat24 = "";
@@ -41,6 +42,9 @@ public class ClockWidget implements HomeWidget {
 
         container.addView(clockView);
         container.addView(dateView);
+        alarm = new android.widget.TextView(context);
+        alarm.setOnClickListener(v -> openClock());
+        container.addView(alarm);
     }
 
     public TextClock getClockView() { return clockView; }
@@ -61,7 +65,17 @@ public class ClockWidget implements HomeWidget {
     }
 
     @Override public View    getView()    { return container; }
-    @Override public void    onResume()   {}
+    @Override public void onResume() {
+        boolean enabled = app.hereisswapnil.dot.core.preferences.PrefKeys.prefs(context).getBoolean("nextAlarm",false);
+        var next = enabled ? context.getSystemService(android.app.AlarmManager.class).getNextAlarmClock() : null;
+        alarm.setVisibility(next == null ? View.GONE : View.VISIBLE);
+        if (next != null) {
+            java.util.Date date = new java.util.Date(next.getTriggerTime());
+            String time = android.text.format.DateFormat.getTimeFormat(context).format(date);
+            alarm.setText(context.getString(app.hereisswapnil.dot.R.string.next_alarm,
+                    android.text.format.DateFormat.format("EEE",date),time));
+        }
+    }
     @Override public void    onPause()    {}
     @Override public void    onDestroy()  {}
     @Override public boolean isVisible()  { return showClock || showDate; }
@@ -83,6 +97,10 @@ public class ClockWidget implements HomeWidget {
         dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16 * scale);
         dateView.setGravity(gravity);
         applyShadow(dateView);
+        alarm.setTextColor(fgColor);
+        alarm.setGravity(gravity);
+        alarm.setTextSize(TypedValue.COMPLEX_UNIT_SP,16 * scale);
+        onResume();
     }
 
     private void applyShadow(TextClock view) {

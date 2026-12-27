@@ -75,6 +75,17 @@ public final class ConfigManager {
         }
     }
 
+    public synchronized String preview(Context context, File file) throws Exception {
+        return preview(context,new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+    }
+
+    public synchronized String preview(Context context, String text) throws Exception {
+        JSONObject root = new JSONObject(stripComments(text));
+        ConfigPreview changes = new ConfigPreview();
+        stage(context, root, changes);
+        return changes.describe(PrefKeys.prefs(context).getAll());
+    }
+
     /** Serialize imports so an effect always observes the settings from its own transaction. */
     public synchronized ApplyResult apply(Context context, JSONObject root) {
         try {
@@ -86,6 +97,16 @@ public final class ConfigManager {
     }
 
     ApplyResult apply(Context context, JSONObject root, SharedPreferences.Editor ed) {
+        stage(context, root, ed);
+        if (context != null && !PreferenceSnapshot.save(context)) return ApplyResult.SAVE_FAILED;
+        return finish(context, ed);
+    }
+
+    public synchronized boolean restore(Context context) {
+        return PreferenceSnapshot.restore(context);
+    }
+
+    private void stage(Context context, JSONObject root, SharedPreferences.Editor ed) {
         for (ConfigSection section : sections) {
             try {
                 section.apply(root, ed, context);
@@ -94,6 +115,9 @@ public final class ConfigManager {
             }
         }
 
+    }
+
+    private ApplyResult finish(Context context, SharedPreferences.Editor ed) {
         // AdbReceiver runs on a worker thread. Wait for disk before acknowledging the import.
         if (!ed.commit()) return ApplyResult.SAVE_FAILED;
         for (ConfigSection section : sections) {
@@ -108,18 +132,18 @@ public final class ConfigManager {
     }
 
     /** Export the active launcher config by merging all registered sections. */
-    public JSONObject export(Context context) {
+    public synchronized JSONObject export(Context context) {
         JSONObject root = new JSONObject();
         for (ConfigSection section : sections) {
             try {
                 JSONObject slice = section.export(context);
-                if (slice == null) continue;
+                if (slice == null) throw new IllegalStateException("Missing section");
                 for (Iterator<String> it = slice.keys(); it.hasNext(); ) {
                     String key = it.next();
                     root.put(key, slice.get(key));
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Config export section '" + section.sectionKey() + "' failed", e);
+                throw new IllegalStateException("Failed export of " + section.sectionKey(), e);
             }
         }
         return root;

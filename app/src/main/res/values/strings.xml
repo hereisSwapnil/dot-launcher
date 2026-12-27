@@ -1,6 +1,37 @@
 <resources>
+    <string name="page_position">%1$d / %2$d</string>
+    <string name="gesture_result">%1$s → %2$s</string>
+    <string name="next_alarm">Alarm · %1$s %2$s</string>
+    <string name="practice">Try a swipe, pinch or double tap here. No actions will run.</string>
+    <string name="ask_before_open">Ask before opening</string>
+    <string name="undo_edit">Undo layout change</string>
     <string name="no_apps">No apps found · Clear search</string>
     <string name="lock_desc">Lets Dot lock the screen on double-tap and open the notification shade on swipe-down. When you tap the zap button it also opens Bluetooth settings, taps your headset to connect it, and returns home. It reads nothing else.</string>
     <string name="opening_countdown">Opening %1$s\n\n%2$d</string>
     <string name="opening_cancel">Opening %1$s\n\n%2$d\n\nTap to cancel</string>
+    <string name="switch_page">%1$s, switch or edit pages</string>
+    <string name="pages">Pages</string>
+    <string name="move_to_page">Move %1$s</string>
+    <string name="new_page">New page</string>
+    <string name="close_pages">Close</string>
+    <string name="page_full">Page full</string>
+    <string name="current_page">Current · %1$s</string>
+    <string name="already_here">Already on this page</string>
+    <plurals name="page_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="rename_page">Rename page</string>
+    <string name="page_left">Move page left</string>
+    <string name="page_right">Move page right</string>
+    <string name="delete_page">Delete page</string>
+    <string name="delete_page_question">Delete page?</string>
+    <string name="delete_page_detail">Remove “%1$s” and its icons? Your apps will stay installed.</string>
+    <string name="save_page">Save</string>
+    <string name="page_name">Page name</string>
+    <string name="overview_settings">Dot settings</string>
+    <string name="overview_done">Done</string>
+    <string name="overview_home">Home</string>
+    <item name="move_before" type="id" />
+    <item name="move_after" type="id" />
 </resources>

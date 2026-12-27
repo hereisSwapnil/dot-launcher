@@ -20,7 +20,7 @@ public final class AppKeyResolver {
     private final List<InstalledApp> apps;
     private final Map<String, String> keyByPkg = new HashMap<>();
     private final Map<String, InstalledApp> appByKey = new HashMap<>();
-    private final Map<String, String> pkgByKey = new HashMap<>();
+
 
     public AppKeyResolver(Context context) {
         this(new AppsLocalDataSource(context).load());
@@ -31,7 +31,7 @@ public final class AppKeyResolver {
         for (InstalledApp a : apps) {
             keyByPkg.putIfAbsent(a.pkg, a.key);
             appByKey.put(a.key, a);
-            pkgByKey.put(a.key, a.pkg);
+
         }
     }
 
@@ -55,6 +55,9 @@ public final class AppKeyResolver {
             String targetPkg = parts[0].trim();
             String qualifier = parts[1].toLowerCase(java.util.Locale.ROOT).trim();
 
+            // Retain exact component keys even while a work profile is paused.
+            if (targetPkg.contains("/") && qualifier.matches("[0-9]+") && !id.contains("\n"))
+                return id;
             for (InstalledApp a : apps) {
                 if (a.pkg.equalsIgnoreCase(targetPkg) || a.cn.flattenToString().equalsIgnoreCase(targetPkg)) {
                     String serial = a.key.contains("#") ? a.key.substring(a.key.lastIndexOf('#') + 1) : "0";
@@ -74,6 +77,7 @@ public final class AppKeyResolver {
                     }
                 }
             }
+            return null;
         }
 
         for (InstalledApp a : apps) {
@@ -97,10 +101,6 @@ public final class AppKeyResolver {
         return null;
     }
 
-    /** Convert a canonical app key back to a clean package name for config export. */
-    public String toExportIdentifier(String key) {
-        String pkg = pkgByKey.get(key);
-        if (pkg != null) return pkg;
-        return key.contains("/") ? key.substring(0, key.indexOf('/')) : key;
-    }
+    /** Preserve the activity and profile for same-device exports. */
+    public String toExportIdentifier(String key) { return key; }
 }

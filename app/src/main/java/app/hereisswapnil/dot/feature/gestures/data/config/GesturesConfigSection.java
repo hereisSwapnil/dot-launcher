@@ -56,7 +56,7 @@ public final class GesturesConfigSection implements ConfigSection {
                 g.put(entry.configKey, p.getString(entry.prefKey, entry.defaultAction));
             }
             out.put("gestures", g);
-        } catch (Exception ignored) {}
+        } catch (Exception e) { throw new IllegalStateException("Incomplete export", e); }
         return out;
     }
 

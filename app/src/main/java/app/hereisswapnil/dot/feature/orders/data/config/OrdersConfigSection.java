@@ -86,7 +86,7 @@ public final class OrdersConfigSection implements ConfigSection {
                 }
                 out.put("delivery_tracking", dt);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) { throw new IllegalStateException("Incomplete export", e); }
         return out;
     }
 

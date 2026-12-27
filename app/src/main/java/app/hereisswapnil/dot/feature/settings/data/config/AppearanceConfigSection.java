@@ -51,6 +51,8 @@ public final class AppearanceConfigSection implements ConfigSection {
         ConfigValues.expect(root, "match_system_wallpaper", Boolean.class);
         JSONObject appearance = root.optJSONObject("appearance");
         ConfigValues.expect(appearance, "match_system_wallpaper", Boolean.class);
+        ConfigValues.expect(root,"next_alarm",Boolean.class);
+        if (root.has("next_alarm")) ed.putBoolean("nextAlarm",root.optBoolean("next_alarm"));
         parseTheme(root, appearance, ed);
         parseTypography(root, appearance, ed);
         parseIconStyling(root, appearance, ed);
@@ -79,6 +81,7 @@ public final class AppearanceConfigSection implements ConfigSection {
                 out.put("theme", presets.getTheme(themeIdx).id);
             }
 
+            out.put("next_alarm",p.getBoolean("nextAlarm",false));
             out.put("wallpaper", p.getBoolean(KEY_WALLPAPER, def.wallpaper));
             if (p.getBoolean(KEY_MATCH_WALLPAPER, false)) {
                 out.put("match_system_wallpaper", true);
@@ -109,7 +112,7 @@ public final class AppearanceConfigSection implements ConfigSection {
             boolean showDate = p.getBoolean(KEY_SHOW_DATE, def.showDate);
             String dtFmt = p.getString(KEY_DATE_FORMAT, def.dateFormat);
             out.put("date", !showDate ? "off" : presets.dateModeForExport(dtFmt));
-        } catch (Exception ignored) {}
+        } catch (Exception e) { throw new IllegalStateException("Incomplete export", e); }
         return out;
     }
 

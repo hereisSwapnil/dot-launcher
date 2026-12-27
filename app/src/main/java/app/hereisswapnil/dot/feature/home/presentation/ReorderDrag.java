@@ -11,6 +11,15 @@ import java.util.function.Consumer;
 
 /** Long press lifts a tile. A stationary release still opens the native app menu. */
 public final class ReorderDrag {
+    private final List<View> slots = new ArrayList<>();
+    public interface Edge {
+        boolean hover(String key, float x, float y);
+        void finish(boolean commit);
+    }
+    private Edge edge;
+    private boolean outside;
+    public void setEdge(Edge edge) { this.edge = edge; }
+
     private View pressed, lifted;
     private ViewGroup group;
     private float downX, downY;
@@ -42,7 +51,13 @@ public final class ReorderDrag {
             }
             group = (ViewGroup) v.getParent();
             lifted = v;
-            from = to = group.indexOfChild(v);
+            slots.clear();
+            for (int i=0; i<group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child.getTag() instanceof String && child.getVisibility() == View.VISIBLE) slots.add(child);
+            }
+            from = to = slots.indexOf(v);
+            group.requestDisallowInterceptTouchEvent(true);
             menu = openMenu;
             drop = onDrop;
             v.setTranslationZ(8 * v.getResources().getDisplayMetrics().density);
@@ -63,8 +78,11 @@ public final class ReorderDrag {
         float dx = event.getRawX() - downX;
         float dy = event.getRawY() - downY;
         if (!moving && dx * dx + dy * dy > slop * slop) moving = true;
-        if (moving) {
-            View last = group.getChildAt(group.getChildCount() - 1);
+        if (moving && edge != null && group instanceof android.widget.GridLayout) {
+            outside = edge.hover((String) lifted.getTag(), event.getRawX(), event.getRawY());
+        }
+        if (moving && !outside) {
+            View last = slots.get(slots.size() - 1);
             float x = Math.max(0, Math.min(group.getWidth() - lifted.getWidth(), lifted.getLeft() + dx));
             float y = Math.max(0, Math.min(last.getTop(), lifted.getTop() + dy));
             lifted.setTranslationX(x - lifted.getLeft());
@@ -72,10 +90,10 @@ public final class ReorderDrag {
             int target = nearest(x, y);
             if (target != to) {
                 to = target;
-                for (int i = 0; i < group.getChildCount(); i++) {
+                for (int i = 0; i < slots.size(); i++) {
                     if (i == from) continue;
-                    View child = group.getChildAt(i);
-                    View slot = group.getChildAt(slotFor(i, from, to));
+                    View child = slots.get(i);
+                    View slot = slots.get(slotFor(i, from, to));
                     child.animate().translationX(slot.getLeft() - child.getLeft())
                             .translationY(slot.getTop() - child.getTop()).setDuration(135).start();
                 }
@@ -83,9 +101,11 @@ public final class ReorderDrag {
         }
         if (action == MotionEvent.ACTION_UP) {
             Runnable show = moving ? null : menu;
-            Consumer<String> save = to != from ? drop : null;
-            String target = (String) group.getChildAt(to).getTag();
-            cancel();
+            Consumer<String> save = !outside && to != from ? drop : null;
+            String target = (String) slots.get(to).getTag();
+            boolean commit = outside;
+            reset();
+            if (edge != null) edge.finish(commit);
             if (show != null) show.run();
             else if (save != null) save.accept(target);
         }
@@ -94,8 +114,8 @@ public final class ReorderDrag {
     private int nearest(float x, float y) {
         int best = to;
         float distance = Float.MAX_VALUE;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View v = group.getChildAt(i);
+        for (int i = 0; i < slots.size(); i++) {
+            View v = slots.get(i);
             float dx = x - v.getLeft(), dy = y - v.getTop();
             float d = dx * dx + dy * dy;
             if (d < distance) {
@@ -122,10 +142,15 @@ public final class ReorderDrag {
     }
 
     public void cancel() {
+        reset();
+        if (edge != null) edge.finish(false);
+    }
+
+    private void reset() {
         pressed = null;
         if (!active()) return;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View v = group.getChildAt(i);
+        for (int i = 0; i < slots.size(); i++) {
+            View v = slots.get(i);
             v.animate().cancel();
             v.setTranslationX(0);
             v.setTranslationY(0);
@@ -134,6 +159,9 @@ public final class ReorderDrag {
         lifted.setScaleX(1);
         lifted.setScaleY(1);
         lifted.setAlpha(1);
+        group.requestDisallowInterceptTouchEvent(false);
+        slots.clear();
+        outside = false;
         moving = false;
         lifted = null;
         group = null;

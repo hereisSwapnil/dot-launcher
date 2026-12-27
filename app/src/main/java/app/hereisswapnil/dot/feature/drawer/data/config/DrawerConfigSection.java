@@ -14,7 +14,6 @@ import java.util.Set;
 import app.hereisswapnil.dot.core.config.AppKeyResolver;
 import app.hereisswapnil.dot.core.config.ConfigSection;
 import app.hereisswapnil.dot.core.config.ConfigValues;
-import app.hereisswapnil.dot.core.model.InstalledApp;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 
 /**
@@ -90,15 +89,12 @@ public final class DrawerConfigSection implements ConfigSection {
             out.put("hidden_apps", hiddenArr);
 
             JSONObject labelObj = new JSONObject();
-            for (InstalledApp a : resolver.getApps()) {
-                String lbl = p.getString(KEY_LABEL_PREFIX + a.key, null);
-                if (lbl != null) {
-                    String exportKey = a.isPrimaryProfile() ? a.pkg : (a.pkg + "#clone");
-                    labelObj.put(exportKey, lbl);
-                }
+            for (String key : p.getAll().keySet()) {
+                if (key.startsWith(KEY_LABEL_PREFIX))
+                    labelObj.put(key.substring(KEY_LABEL_PREFIX.length()),p.getString(key,null));
             }
             out.put("custom_labels", labelObj);
-        } catch (Exception ignored) {}
+        } catch (Exception e) { throw new IllegalStateException("Incomplete export", e); }
         return out;
     }
 }

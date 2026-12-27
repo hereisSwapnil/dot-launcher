@@ -11,7 +11,7 @@ python3 -m json.tool .local/before.json
 cp .local/before.json .local/config.json
 ```
 
-Check that the export reflects your latest changes before editing. The export script pulls the device file without checking whether Dot regenerated it. Use a fresh backup filename if you already have a snapshot. The default export path is `.local/config.json`, which can overwrite edits.
+Check that the export reflects your latest changes before editing. The script requires Python 3 and waits for Dot to confirm a fresh export. It validates the downloaded JSON before replacing your local copy. Use a fresh backup filename if you already have a snapshot. The default export path is `.local/config.json`, which can overwrite edits.
 
 Keep personal config files under the Git-ignored `.local/` directory. They can contain installed app names, labels and paired device names.
 
@@ -28,7 +28,11 @@ The [example](config.example.json) shows a complete setup. This excerpt illustra
   ],
   "delay_seconds": 5,
   "strict_delay": false,
-  "delayed_apps": ["com.google.android.youtube"]
+  "delayed_apps": ["com.google.android.youtube"],
+  "app_delays": {
+    "com.google.android.youtube": {"seconds": 10, "confirm": true}
+  },
+  "next_alarm": true
 }
 ```
 
@@ -37,6 +41,18 @@ The [example](config.example.json) shows a complete setup. This excerpt illustra
 - Use the identifiers from your export to distinguish personal and work apps. Unavailable apps can be skipped during import.
 - `delay_seconds` accepts a nonnegative integer. Strict mode disables tap and Back cancellation in the countdown. Leaving Dot cancels the pending launch. Delays apply to launches through Dot, including matching dock shortcuts and app gestures.
 - `match_system_wallpaper` can replace **both home and lock screen wallpapers**. Review this setting before pushing. A config export does not back up wallpaper images.
+- `app_delays` replaces per-app overrides. Include the same apps in `delayed_apps` to enable their countdowns. Omitting `seconds` uses the global duration.
+- To choose what to export, hold empty space, tap the gear and choose **Saved layout**. Manual selection turns off **Daily schedule**. Re-enable it afterward if needed.
+- Exports cover the active layout. Page IDs, component names and user serials preserve device-specific identities. Verify profile mappings manually when moving to another device. Dock shortcuts use escaped tab separators to retain the profile.
+- Personal, Work and Evening store their own favorites, pages, dock and delays. Other settings are shared. The optional schedule selects Personal at midnight, Work at 09:00 and Evening at 18:00 when Home is active.
+
+## Preview before applying
+
+```sh
+./scripts/preview_config.sh .local/config.json
+```
+
+The preview runs import validation on the device without committing changes. Check counts, missing items, capacity warnings and wallpaper effects. You can also choose **Dot settings → Import configuration** to review a local JSON file up to 1 MiB. After an import, **Restore previous setup** restores the preceding private preferences snapshot, including inactive layouts. It cannot restore wallpaper images.
 
 ## Apply and verify
 

@@ -12,7 +12,10 @@ public final class DeliveryOrder {
     /** PendingIntent from the notification — fires the app's tracking deep link. */
     public final PendingIntent open;
 
-    public DeliveryOrder(String pkg, int mins, float progress, PendingIntent open) {
+    public final long updated;
+
+    public DeliveryOrder(String pkg, int mins, float progress, PendingIntent open, long updated) {
+        this.updated = updated;
         this.pkg      = pkg;
         this.mins     = mins;
         this.progress = progress;

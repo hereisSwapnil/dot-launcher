@@ -76,9 +76,23 @@ public class OrderTrackerWidget implements HomeWidget {
         }
     }
 
+    private void details(View view, DeliveryOrder order) {
+        String time = android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(order.updated));
+        view.setContentDescription("Order updated at " + time + (order.mins >= 0 ? ", " + order.mins + " minutes" : ""));
+        view.setOnLongClickListener(v -> {
+            var sheet = new app.hereisswapnil.dot.core.ui.DotSheet(context,"Updated at " + time);
+            sheet.note("Hide this app’s orders until the next notification update?");
+            sheet.action("Hide orders",() -> app.hereisswapnil.dot.DotApp.from(context)
+                    .ordersDataSource.dismissPackage(order.pkg));
+            sheet.show();
+            return true;
+        });
+    }
+
     private void renderSingle(DeliveryOrder o) {
         LinearLayout row = new LinearLayout(context);
         row.setGravity(gravity | Gravity.CENTER_VERTICAL);
+        details(row,o);
         row.setOnClickListener(v -> openOrder(o));
         row.addView(makeRing(o, 72));
 
@@ -118,6 +132,7 @@ public class OrderTrackerWidget implements HomeWidget {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             if (i > 0) lp.leftMargin = dp(18);
+            details(col,o);
             col.setOnClickListener(v -> openOrder(o));
             row.addView(col, lp);
         }

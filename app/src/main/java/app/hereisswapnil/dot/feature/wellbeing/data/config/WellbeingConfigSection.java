@@ -57,6 +57,23 @@ public final class WellbeingConfigSection implements ConfigSection {
             ed.putBoolean(KEY_STRICT_DELAY, root.optBoolean("strict_delay", def.strictDelay));
         }
 
+        ConfigValues.expect(root, "app_delays", JSONObject.class);
+        JSONObject overrides = root.optJSONObject("app_delays");
+        if (overrides != null) {
+            AppKeyResolver apps = new AppKeyResolver(ctx);
+            for (String key : PrefKeys.prefs(ctx).getAll().keySet()) {
+                if (key.startsWith("seconds:") || key.startsWith("confirm:")) ed.remove(key);
+            }
+            for (java.util.Iterator<String> it = overrides.keys(); it.hasNext();) {
+                String id = it.next(), key = apps.resolveAppKey(id);
+                JSONObject rule = overrides.optJSONObject(id);
+                if (rule == null) throw new IllegalArgumentException("Invalid delay rule");
+                ConfigValues.expect(rule,"confirm",Boolean.class);
+                if (key == null) continue;
+                if (rule.has("seconds")) ed.putInt("seconds:" + key,ConfigValues.seconds(rule,"seconds"));
+                ed.putBoolean("confirm:" + key,rule.optBoolean("confirm",false));
+            }
+        }
         AppKeyResolver resolver = null;
         if (root.has("delayed_apps")) {
             JSONArray delayed = ConfigValues.strings(root, "delayed_apps");
@@ -110,11 +127,17 @@ public final class WellbeingConfigSection implements ConfigSection {
             out.put("delay_seconds", p.getInt(KEY_DELAY_SEC, def.delaySeconds));
             out.put("strict_delay", p.getBoolean(KEY_STRICT_DELAY, def.strictDelay));
             JSONArray delayedArr = new JSONArray();
+            JSONObject overrides = new JSONObject();
             for (String k : p.getStringSet(KEY_DELAYED, Collections.emptySet())) {
                 delayedArr.put(resolver.toExportIdentifier(k));
+                JSONObject rule = new JSONObject();
+                if (p.contains("seconds:" + k)) rule.put("seconds", p.getInt("seconds:" + k,0));
+                if (p.getBoolean("confirm:" + k,false)) rule.put("confirm",true);
+                if (rule.length() > 0) overrides.put(k,rule);
             }
             out.put("delayed_apps", delayedArr);
-        } catch (Exception ignored) {}
+            out.put("app_delays", overrides);
+        } catch (Exception e) { throw new IllegalStateException("Incomplete export", e); }
         return out;
     }
 }

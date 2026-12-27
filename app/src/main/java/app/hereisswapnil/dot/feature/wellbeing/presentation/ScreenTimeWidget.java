@@ -1,6 +1,7 @@
 package app.hereisswapnil.dot.feature.wellbeing.presentation;
 
 import android.content.Context;
+import static app.hereisswapnil.dot.feature.wellbeing.data.datasource.UsageStatsDataSource.format;
 import android.content.Intent;
 import android.provider.Settings;
 import android.util.TypedValue;
@@ -27,13 +28,55 @@ public class ScreenTimeWidget implements HomeWidget, WellbeingViewModel.Observer
         this.viewModel = viewModel;
         this.view      = new TextView(context);
         view.setOnClickListener(v -> {
-            if (!viewModel.isPermissionGranted()) {
+            if (viewModel.isPermissionGranted()) {
+                showUsage();
+            } else {
                 try {
                     context.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (Exception ignored) {}
             }
         });
+    }
+
+    private void showUsage() {
+        view.setEnabled(false);
+        new Thread(() -> {
+            String summary;
+            try {
+                var source = new app.hereisswapnil.dot.feature.wellbeing.data.datasource.UsageStatsDataSource(context);
+                StringBuilder text = new StringBuilder();
+                for (int i=0; i<7; i++) {
+                    var day = source.day(i);
+                    long total = day.values().stream().mapToLong(Long::longValue).sum();
+                    String date = i == 0 ? "Today" : java.time.LocalDate.now().minusDays(i).format(
+                            java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM"));
+                    text.append(date).append("   ·   ").append(format(total)).append("\n");
+                    if (i == 0) {
+                        day.entrySet().stream().sorted(java.util.Map.Entry.<String,Long>comparingByValue().reversed())
+                                .limit(5).forEach(entry -> {
+                                    String name = entry.getKey();
+                                    try {
+                                        var pm = context.getPackageManager();
+                                        name = pm.getApplicationLabel(pm.getApplicationInfo(name,0)).toString();
+                                    } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+                                    text.append("  ").append(name).append("   ").append(format(entry.getValue())).append("\n");
+                                });
+                        text.append("\n");
+                    }
+                }
+                summary = text.toString();
+            } catch (RuntimeException e) { summary = "Usage data unavailable"; }
+            String message = summary;
+            view.post(() -> {
+                view.setEnabled(true);
+                if (view.isAttachedToWindow() && view.hasWindowFocus()) {
+                    var sheet = new app.hereisswapnil.dot.core.ui.DotSheet(context,"Screen time");
+                    sheet.note(message);
+                    sheet.show();
+                }
+            });
+        }).start();
     }
 
     @Override public View    getView()   { return view; }

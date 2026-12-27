@@ -113,7 +113,7 @@ public final class AudioConfigSection implements ConfigSection {
             if (headsetsJson != null && !headsetsJson.isEmpty()) {
                 out.put("headsets", new JSONObject(headsetsJson));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) { throw new IllegalStateException("Incomplete export", e); }
         return out;
     }
 }
