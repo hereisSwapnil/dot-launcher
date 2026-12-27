@@ -29,6 +29,7 @@ import app.hereisswapnil.dot.R;
 import android.widget.TextView;
 
 import org.maplibre.android.MapLibre;
+import org.maplibre.android.camera.CameraPosition;
 import org.maplibre.android.camera.CameraUpdateFactory;
 import org.maplibre.android.geometry.LatLng;
 import org.maplibre.android.geometry.LatLngBounds;
@@ -87,7 +88,7 @@ public final class RunPage extends LinearLayout {
     private Location fix;
     private WalkingRoute route;
     private Future<?> request;
-    private long generation, demoFrame;
+    private long generation, demoFrame, centeringUntil;
     private double demoProgress;
 
     public RunPage(Activity host, Runnable goHome) {
@@ -97,6 +98,7 @@ public final class RunPage extends LinearLayout {
         headingSensor = new RunHeading(host, bearing -> {
             magneticHeading = bearing;
             updateHeading();
+            rotateFollowCamera();
         });
         setOrientation(VERTICAL);
         setBackgroundColor(Color.BLACK);
@@ -375,7 +377,23 @@ public final class RunPage extends LinearLayout {
 
     private void centerPosition() {
         if (map == null || position == null) return;
-        map.animateCamera(CameraUpdateFactory.newLatLngZoom(position, FOLLOW_ZOOM), demo ? 180 : 300);
+        float heading = currentHeading();
+        CameraPosition target = new CameraPosition.Builder(map.getCameraPosition())
+                .target(position).zoom(FOLLOW_ZOOM)
+                .bearing(Float.isNaN(heading) ? map.getCameraPosition().bearing : heading)
+                .build();
+        int duration = demo ? 180 : 280;
+        centeringUntil = SystemClock.elapsedRealtime() + duration;
+        map.easeCamera(CameraUpdateFactory.newCameraPosition(target), duration);
+    }
+
+    private void rotateFollowCamera() {
+        if (!active || !following || demo || map == null || position == null
+                || SystemClock.elapsedRealtime() < centeringUntil) return;
+        float heading = currentHeading();
+        if (Float.isNaN(heading)) return;
+        double turn = (heading - map.getCameraPosition().bearing + 540) % 360 - 180;
+        if (Math.abs(turn) >= 1.5) map.moveCamera(CameraUpdateFactory.bearingTo(heading));
     }
 
     private void fitRoute() {
@@ -384,7 +402,7 @@ public final class RunPage extends LinearLayout {
             map.moveCamera(CameraUpdateFactory.newLatLngZoom(route.points.get(0), 17));
         } else {
             var bounds = new LatLngBounds.Builder().includes(route.points).build();
-            map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, dp(44)), 450);
+            map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 0, 0, dp(44)), 450);
         }
     }
 
@@ -485,11 +503,18 @@ public final class RunPage extends LinearLayout {
         refresh();
     }
 
+    private float currentHeading() {
+        if (demo) return demoHeading;
+        if (!Float.isNaN(magneticHeading)) return (magneticHeading + declination + 360) % 360;
+        if (fix != null && fix.hasBearing() && fix.hasSpeed() && fix.getSpeed() >= 1) {
+            return fix.getBearing();
+        }
+        return Float.NaN;
+    }
+
     private void updateHeading() {
         if (headingArrow == null || positionDot == null) return;
-        float bearing = demo ? demoHeading : magneticHeading + declination;
-        if (!demo && Float.isNaN(bearing) && fix != null && fix.hasBearing()
-                && fix.hasSpeed() && fix.getSpeed() >= 1) bearing = fix.getBearing();
+        float bearing = currentHeading();
         boolean directional = !Float.isNaN(bearing);
         positionDot.setProperties(visibility(directional ? Property.NONE : Property.VISIBLE));
         if (directional) {
