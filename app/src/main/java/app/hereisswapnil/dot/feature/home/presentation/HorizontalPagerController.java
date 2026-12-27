@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Self-contained horizontal page-strip controller.
- * Page index convention: {@code -1} = Home canvas, {@code 0..N} = icon pages.
+ * Page index convention: {@code -2} = Run, {@code -1} = Home, {@code 0..N} = icon pages.
  */
 public final class HorizontalPagerController {
 
@@ -21,11 +21,14 @@ public final class HorizontalPagerController {
         default void onDragStarted(MotionEvent ev) {}
     }
 
+    public static final int RUN_PAGE = -2;
+
     private static final float FLING_DP = 400f;
 
     private final Interpolator ease = new DecelerateInterpolator(1.6f);
     private ValueAnimator settle;
 
+    private final View       runView;
     private final View       homeView;
     private final List<View> pageViews;
     private final Listener   listener;
@@ -38,7 +41,8 @@ public final class HorizontalPagerController {
     private VelocityTracker vt;
     private int currentPage = -1;
 
-    public HorizontalPagerController(View homeView, List<View> pageViews, Listener listener) {
+    public HorizontalPagerController(View runView, View homeView, List<View> pageViews, Listener listener) {
+        this.runView   = runView;
         this.homeView  = homeView;
         this.pageViews = pageViews;
         this.listener  = listener;
@@ -55,7 +59,7 @@ public final class HorizontalPagerController {
     }
 
     public void setCurrentPageIndex(int page) {
-        this.currentPage = Math.max(-1, Math.min(page, Math.max(-1, pageViews.size() - 1)));
+        this.currentPage = Math.max(RUN_PAGE, Math.min(page, pageViews.size() - 1));
     }
 
     public boolean onTouchEvent(MotionEvent ev, float viewportWidth) {
@@ -86,10 +90,10 @@ public final class HorizontalPagerController {
                 }
                 // Restore the unscaled distance when interrupting an edge bounce,
                 // otherwise the first MOVE applies resistance a second time.
-                boolean bouncing = (currentPage == -1 && dragBase > 0)
+                boolean bouncing = (currentPage == RUN_PAGE && dragBase > 0)
                         || (currentPage == pageViews.size() - 1 && dragBase < 0);
                 float drag = (bouncing ? 3f * dragBase : dragBase) + dx;
-                boolean atStart = currentPage == -1 && drag > 0;
+                boolean atStart = currentPage == RUN_PAGE && drag > 0;
                 boolean atEnd   = currentPage == pageViews.size() - 1 && drag < 0;
                 if (atStart || atEnd) drag /= 3f;
                 layoutPages(drag, viewportWidth);
@@ -125,7 +129,7 @@ public final class HorizontalPagerController {
         int target = page;
         if (Math.abs(velocity) > flingThreshold) target += velocity < 0 ? 1 : -1;
         else if (Math.abs(distance) > width / 3f) target += distance < 0 ? 1 : -1;
-        return Math.max(-1, Math.min(target, pageCount - 1));
+        return Math.max(RUN_PAGE, Math.min(target, pageCount - 1));
     }
 
     private void releaseTracker() {
@@ -138,7 +142,7 @@ public final class HorizontalPagerController {
         releaseTracker();
         dragging = false;
         dragBase = 0;
-        target = Math.max(-1, Math.min(target, pageViews.size() - 1));
+        target = Math.max(RUN_PAGE, Math.min(target, pageViews.size() - 1));
         float start = offset + (target - currentPage) * width;
         currentPage = target;
         if (listener != null) listener.onPageChanged(currentPage);
@@ -165,7 +169,7 @@ public final class HorizontalPagerController {
 
     public void layoutPages(float offset, float width) {
         this.offset = offset;
-        for (int n = -1; n < pageViews.size(); n++) {
+        for (int n = RUN_PAGE; n < pageViews.size(); n++) {
             View  v  = viewAt(n);
             float tx = (n - currentPage) * width + offset;
             v.setTranslationX(tx);
@@ -182,5 +186,8 @@ public final class HorizontalPagerController {
         return viewAt(currentPage);
     }
 
-    private View viewAt(int n) { return n < 0 ? homeView : pageViews.get(n); }
+    private View viewAt(int n) {
+        if (n == RUN_PAGE) return runView;
+        return n == -1 ? homeView : pageViews.get(n);
+    }
 }

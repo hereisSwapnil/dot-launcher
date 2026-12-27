@@ -27,7 +27,9 @@ public class HorizontalPagerControllerTest {
 
     @Test public void releaseCannotExceedPageBounds() {
         assertEquals(-1, releaseTarget(-1, 0, false, -500, 0, 900, -800, 400));
-        assertEquals(-1, releaseTarget(-1, 2, false, 500, 0, 900, 800, 400));
+        assertEquals(-2, releaseTarget(-1, 2, false, 500, 0, 900, 800, 400));
+        assertEquals(-2, releaseTarget(-2, 2, false, 500, 0, 900, 800, 400));
+        assertEquals(-1, releaseTarget(-2, 0, false, -500, 0, 900, -800, 400));
         assertEquals(1, releaseTarget(1, 2, false, -500, 0, 900, -800, 400));
     }
 }

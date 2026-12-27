@@ -89,6 +89,8 @@ import app.hereisswapnil.dot.feature.home.presentation.PageOverview;
 
 import app.hereisswapnil.dot.feature.home.presentation.HomeViewModel;
 import app.hereisswapnil.dot.feature.home.presentation.HorizontalPagerController;
+import app.hereisswapnil.dot.feature.navigation.RunGuidance;
+import app.hereisswapnil.dot.feature.navigation.RunPage;
 import app.hereisswapnil.dot.feature.home.presentation.widget.ClockWidget;
 import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppRegistry;
 import app.hereisswapnil.dot.feature.orders.presentation.OrderTrackerWidget;
@@ -150,7 +152,10 @@ public class HomeActivity extends Activity {
     private float iconAlpha;
 
     private boolean drawerOpen;
-    private boolean iconsOpen;
+    private boolean sidePageOpen;
+    private RunPage runPage;
+    private static boolean returnToRun;
+    private final Runnable refreshRunPage = () -> runPage.refresh();
     private int lastPage = -1;
     private TextView positionHint;
     private boolean dirty = true;
@@ -161,7 +166,7 @@ public class HomeActivity extends Activity {
 
     private final Object backFromDrawer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             ? (OnBackInvokedCallback) this::showHome : null;
-    private final Object backFromIcons = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    private final Object backFromSidePage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             ? (OnBackInvokedCallback) this::showMainPage : null;
 
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
@@ -224,11 +229,19 @@ public class HomeActivity extends Activity {
             });
         });
 
-        pager = new HorizontalPagerController(home, pageViews, new HorizontalPagerController.Listener() {
+        pager = new HorizontalPagerController(runPage, home, pageViews, new HorizontalPagerController.Listener() {
             @Override
             public void onPageChanged(int page) {
-                boolean wasOpen = iconsOpen;
-                iconsOpen = page >= 0;
+                if (page == HorizontalPagerController.RUN_PAGE || lastPage == HorizontalPagerController.RUN_PAGE) {
+                    WindowInsetsController bars = getWindow().getInsetsController();
+                    int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    if (bars != null) bars.setSystemBarsAppearance(
+                            page != HorizontalPagerController.RUN_PAGE
+                                    && settingsVm.getAppearance().lightSystemBars ? light : 0, light);
+                }
+                boolean wasOpen = sidePageOpen;
+                sidePageOpen = page != -1;
                 if (page != lastPage) {
                     lastPage = page;
                     if (positionHint != null) root.removeView(positionHint);
@@ -244,10 +257,10 @@ public class HomeActivity extends Activity {
                         h.postDelayed(() -> root.removeView(hint),1000);
                     }
                 }
-                if (iconsOpen && !wasOpen) {
-                    registerBackCallback(backFromIcons);
-                } else if (!iconsOpen && wasOpen) {
-                    unregisterBackCallback(backFromIcons);
+                if (sidePageOpen && !wasOpen) {
+                    registerBackCallback(backFromSidePage);
+                } else if (!sidePageOpen && wasOpen) {
+                    unregisterBackCallback(backFromSidePage);
                 }
             }
 
@@ -294,6 +307,11 @@ public class HomeActivity extends Activity {
         resumed = true;
         refreshLayout.run();
         restyleIfDirty();
+        RunGuidance.observe(refreshRunPage);
+        if (returnToRun) {
+            returnToRun = false;
+            pager.goTo(HorizontalPagerController.RUN_PAGE, width(), false);
+        }
         ordersVm.setObserver(state -> orderWidget.update(state.orders));
         runStartupPermissions();
         h.postDelayed(() -> {
@@ -306,6 +324,7 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        RunGuidance.unobserve(refreshRunPage);
         h.removeCallbacks(refreshLayout);
         if (setupDialog != null) {
             setupDialog.dismiss();
@@ -331,7 +350,7 @@ public class HomeActivity extends Activity {
         reorder.cancel();
         delayManager.cancel();
         showHome();
-        if (iconsOpen && hasWindowFocus()) showMainPage();
+        if (sidePageOpen && hasWindowFocus()) showMainPage();
         else resetPages();
     }
 
@@ -439,9 +458,11 @@ public class HomeActivity extends Activity {
         }
         if (!drawerOpen && !delayManager.isShowing()) {
             if (pager.onTouchEvent(ev, width())) return true;
-            gestureDetector.onTouchEvent(ev);
+            if (pager.getCurrentPage() != HorizontalPagerController.RUN_PAGE) {
+                gestureDetector.onTouchEvent(ev);
+            }
         }
-        if (gestureDetector.wasConsumed() && ev.getActionMasked() == MotionEvent.ACTION_UP) {
+        if (pager.getCurrentPage() != HorizontalPagerController.RUN_PAGE && gestureDetector.wasConsumed() && ev.getActionMasked() == MotionEvent.ACTION_UP) {
             gestureDetector.resetConsumed();
             cancelChildTouch(ev);
             return true;
@@ -473,6 +494,8 @@ public class HomeActivity extends Activity {
     private void buildUi() {
         root = new FrameLayout(this);
 
+        runPage = new RunPage(this, this::showMainPage, this::openRunMaps, this::openFloatingMapSettings);
+        runPage.setVisibility(View.INVISIBLE);
         home = vbox();
         home.setLongClickable(true);
         home.setOnLongClickListener(this::holdPage);
@@ -563,6 +586,7 @@ public class HomeActivity extends Activity {
         delayManager = new MindfulDelayManager(overlay);
 
         root.addView(home, -1, -1);
+        root.addView(runPage, -1, -1);
         root.addView(drawer, -1, -1);
         root.setOnApplyWindowInsetsListener((v, in) -> {
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
@@ -571,6 +595,7 @@ public class HomeActivity extends Activity {
             insetTop = i.top;
             insetBottom = i.bottom;
             for (View pv : pageViews) padPage(pv);
+            runPage.setInsets(insetTop, insetBottom);
             drawer.setPadding(p, i.top + dp(8), p, i.bottom);
             return in;
         });
@@ -602,7 +627,8 @@ public class HomeActivity extends Activity {
         int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         WindowInsetsController ic = w.getInsetsController();
-        if (ic != null) ic.setSystemBarsAppearance(s.lightSystemBars ? light : 0, light);
+        if (ic != null) ic.setSystemBarsAppearance(s.lightSystemBars
+                && pager.getCurrentPage() != HorizontalPagerController.RUN_PAGE ? light : 0, light);
 
         clockWidget.configure(s.showClock, s.clockFormat12, s.clockFormat24, s.showDate, s.dateFormat, wall);
         clockWidget.applyTheme(fg, bg, hg, scale);
@@ -1350,6 +1376,38 @@ public class HomeActivity extends Activity {
 
     // ---------------------------------------------------------------- navigation
 
+    private void openFloatingMapSettings() {
+        Intent settings = new Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS",
+                Uri.fromParts("package", RunGuidance.MAPS_PACKAGE, null));
+        returnToRun = true;
+        try {
+            startActivity(settings);
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            returnToRun = false;
+            toast("Picture-in-picture settings are unavailable");
+        }
+    }
+
+    private void openRunMaps() {
+        if (!PermissionHelper.isNotificationAccessGranted(this)) {
+            returnToRun = true;
+            PermissionHelper.safeStart(this, android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            return;
+        }
+        returnToRun = true;
+        Intent maps = getPackageManager().getLaunchIntentForPackage(RunGuidance.MAPS_PACKAGE);
+        if (maps != null) {
+            try {
+                startActivity(maps);
+                return;
+            } catch (android.content.ActivityNotFoundException ignored) {
+                // The app may have been disabled since the intent was resolved.
+            }
+        }
+        returnToRun = false;
+        toast("Google Maps is unavailable");
+    }
+
     private void showDrawer() {
         if (drawerOpen) return;
         closePanel();
@@ -1400,7 +1458,7 @@ public class HomeActivity extends Activity {
         if (overview != null) { overview.finish(); return; }
         if (reorder.active()) reorder.cancel();
         else if (drawerOpen) showHome();
-        else if (iconsOpen) showMainPage();
+        else if (sidePageOpen) showMainPage();
     }
 
     private void registerBackCallback(Object callback) {

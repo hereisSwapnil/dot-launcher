@@ -6,6 +6,7 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 
+import app.hereisswapnil.dot.feature.navigation.RunGuidance;
 import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppRegistry;
 import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppSpec;
 import app.hereisswapnil.dot.feature.orders.data.datasource.OrdersDataSource;
@@ -33,29 +34,37 @@ public class OrdersListenerService extends NotificationListenerService {
 
     @Override
     public void onListenerConnected() {
-        if (dataSource == null) return;
-        dataSource.clear();
+        RunGuidance.clear();
+        if (dataSource != null) dataSource.clear();
         StatusBarNotification[] all = getActiveNotifications();
         if (all != null) {
-            for (StatusBarNotification n : all) parseAndPut(n);
+            for (StatusBarNotification n : all) {
+                RunGuidance.update(n);
+                if (dataSource != null) parseAndPut(n);
+            }
         }
     }
 
     @Override
     public void onListenerDisconnected() {
+        RunGuidance.clear();
         if (dataSource != null) dataSource.clear();
     }
 
     @Override
     public void onNotificationPosted(StatusBarNotification n) {
-        if (dataSource == null || n == null) return;
+        if (n == null) return;
+        RunGuidance.update(n);
+        if (dataSource == null) return;
         dataSource.remove(n.getKey());
         parseAndPut(n);
     }
 
     @Override
     public void onNotificationRemoved(StatusBarNotification n) {
-        if (dataSource != null && n != null) dataSource.remove(n.getKey());
+        if (n == null) return;
+        RunGuidance.remove(n);
+        if (dataSource != null) dataSource.remove(n.getKey());
     }
 
     private void parseAndPut(StatusBarNotification n) {
