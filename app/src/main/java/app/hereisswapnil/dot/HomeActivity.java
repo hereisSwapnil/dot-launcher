@@ -67,6 +67,7 @@ import app.hereisswapnil.dot.core.platform.LockService;
 import app.hereisswapnil.dot.core.platform.PermissionHelper;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 import app.hereisswapnil.dot.core.ui.SetupPromptDialog;
+import app.hereisswapnil.dot.feature.audio.data.config.AudioConfigSection;
 import app.hereisswapnil.dot.feature.audio.domain.model.HeadsetDevice;
 import app.hereisswapnil.dot.feature.audio.domain.model.HeadsetMode;
 import app.hereisswapnil.dot.feature.audio.domain.repository.AudioRepository;
@@ -362,6 +363,10 @@ public class HomeActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         audioVm.sync();
+        if ((code == 7 || code == 8) && audioVm.isPermissionGranted()) {
+            if (code == 8) chooseHeadphones();
+            else zap();
+        }
     }
 
     private void runStartupPermissions() {
@@ -485,6 +490,7 @@ public class HomeActivity extends Activity {
         int zp = dp(12);
         zap.setPadding(zp, zp, zp, zp);
         zap.setOnClickListener(v -> zap());
+        zap.setOnLongClickListener(v -> { chooseHeadphones(); return true; });
         FrameLayout.LayoutParams zl = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.TOP);
         zl.leftMargin = -zp;
         zl.topMargin = dp(12);
@@ -622,7 +628,7 @@ public class HomeActivity extends Activity {
             zl.topMargin = dp(12);
             zap.setLayoutParams(zl);
         }
-        zap.setVisibility(s.zapEnabled ? View.VISIBLE : View.GONE);
+        zap.setVisibility(s.zapEnabled && PrefKeys.prefs(this).getBoolean(AudioConfigSection.SHOW_BUTTON,true) ? View.VISIBLE : View.GONE);
         zap.setColorFilter(new PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN));
 
         renderAudioState(audioVm.getState());
@@ -1572,25 +1578,18 @@ public class HomeActivity extends Activity {
         audioBox.removeAllViews();
         audioBox.setGravity(hg);
         for (HeadsetDevice d : state.devices) {
-            String level;
-            if (d.hasPerBudBattery() || d.batteryCase != HeadsetDevice.BATTERY_UNKNOWN) {
-                level = " · L " + (d.batteryLeft != HeadsetDevice.BATTERY_UNKNOWN ? d.batteryLeft + "%" : "–")
-                        + "  R " + (d.batteryRight != HeadsetDevice.BATTERY_UNKNOWN ? d.batteryRight + "%" : "–")
-                        + (d.batteryCase != HeadsetDevice.BATTERY_UNKNOWN ? "  Case " + d.batteryCase + "%" : "");
-            } else if (d.batteryCombined != HeadsetDevice.BATTERY_UNKNOWN) {
-                level = " · " + d.batteryCombined + "%";
-            } else {
-                level = "";
-            }
+            String level = d.batteryLabel();
             TextView tv = new TextView(this);
-            tv.setText(d.name + level);
+            tv.setText(level.isEmpty() ? d.name : d.name + " · " + level);
             style(tv, 16);
             tv.setGravity(hg);
             tv.setOnClickListener(v -> openAudio(d.companionApp));
             audioBox.addView(tv);
         }
         zap.setContentDescription(state.isConnected ? "Connected to " + state.deviceName : "Connect headphones");
-        zap.setAlpha(state.isConnected ? 1f : .76f);
+        if (state.isConnected && !zap.isActivated()) pulseHeadphones();
+        zap.setActivated(state.isConnected);
+        zap.setAlpha(state.isConnected ? 1f : .72f);
         renderModes(state.controllableDevice);
     }
 
@@ -1618,33 +1617,62 @@ public class HomeActivity extends Activity {
         safeStart(i != null ? i : new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
     }
 
+    private void pulseHeadphones() {
+        if (!zap.isShown()) return;
+        zap.animate().cancel();
+        zap.animate().scaleX(.86f).scaleY(.86f).setDuration(100).withEndAction(() ->
+                zap.animate().scaleX(1f).scaleY(1f).setDuration(180).start()).start();
+    }
+
+    private void chooseHeadphones() {
+        if (!audioVm.isPermissionGranted()) {
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},8);
+            return;
+        }
+        DotSheet sheet = new DotSheet(this,"Headphones");
+        List<HeadsetDevice> devices = audioVm.pairedAudio();
+        if (devices.isEmpty()) sheet.note("Turn on Bluetooth or pair headphones in Settings.");
+        else sheet.note("Choose a device to connect and remember.");
+        for (HeadsetDevice device : devices) {
+            String label = device.name;
+            if (device.isConnected) {
+                label += "  ·  Connected";
+                for (HeadsetDevice active : audioVm.getState().devices) {
+                    if (device.address.equals(active.address) && !active.batteryLabel().isEmpty())
+                        label += "  ·  " + active.batteryLabel();
+                }
+            }
+            var row = sheet.action(label,() -> handleHeadphones(audioVm.connect(device.address)));
+            if (device.isConnected) row.setEnabled(false);
+        }
+        sheet.action("Bluetooth settings",() -> safeStart(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+        sheet.show();
+    }
+
     private void zap() {
-        AudioRepository.ZapResult res = audioVm.zap();
-        switch (res) {
+        handleHeadphones(audioVm.zap());
+    }
+
+    private void handleHeadphones(AudioRepository.ZapResult result) {
+        switch (result) {
             case NO_PERMISSION:
-                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 7);
+                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},7);
                 break;
             case BLUETOOTH_DISABLED:
                 safeStart(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
                 break;
             case NO_TARGETS_CONFIGURED:
-                toast("No target Bluetooth device configured");
-                break;
             case NO_PAIRED_MATCH:
-                toast("No target Bluetooth device paired");
+                chooseHeadphones();
                 break;
             case ACCESSIBILITY_REQUIRED:
-                toast("Turn on \"Dot: double-tap lock\" to connect automatically");
                 safeStart(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
                 break;
             case STARTED:
-                toast("Connecting headphones…");
+                pulseHeadphones();
                 break;
             case ALREADY_CONNECTED:
-                toast("Headphones already connected");
-                break;
             case UNAVAILABLE:
-                toast("Headphones unavailable. Try again from Home.");
                 break;
         }
     }

@@ -3,7 +3,7 @@
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
     <path
-        android:pathData="M13,2 L4,14 L11,14 L10,22 L20,10 L13,10 Z"
+        android:pathData="M3,16 V12 A9,9 0,0 1,21 12 V16 M3,15 Q3,13 5,13 H7 Q8,13 8,14 V20 Q8,21 7,21 H6 Q3,21 3,18 Z M21,15 Q21,13 19,13 H17 Q16,13 16,14 V20 Q16,21 17,21 H18 Q21,21 21,18 Z"
         android:strokeColor="#FFFFFFFF"
         android:strokeWidth="1.6"
         android:strokeLineJoin="round"

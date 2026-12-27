@@ -58,6 +58,7 @@ public class LockService extends AccessibilityService {
         if (root == null) return;
         for (String name : pending) {
             for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(name)) {
+                if (!name.equals(String.valueOf(n.getText()))) continue;
                 AccessibilityNodeInfo c = n;
                 while (c != null && !c.isClickable()) c = c.getParent();
                 if (c == null) continue;

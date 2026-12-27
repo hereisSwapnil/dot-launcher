@@ -44,6 +44,17 @@ public final class HeadsetDevice {
         return batteryLeft != BATTERY_UNKNOWN || batteryRight != BATTERY_UNKNOWN;
     }
 
+    public String batteryLabel() {
+        java.util.StringJoiner levels = new java.util.StringJoiner("  ");
+        if (valid(batteryLeft)) levels.add("L " + batteryLeft + "%");
+        if (valid(batteryRight)) levels.add("R " + batteryRight + "%");
+        if (levels.length() == 0 && valid(batteryCombined)) levels.add(batteryCombined + "%");
+        if (valid(batteryCase)) levels.add("Case " + batteryCase + "%");
+        return levels.toString();
+    }
+
+    private static boolean valid(int value) { return value >= 0 && value <= 100; }
+
     public boolean hasBatteryInfo() {
         return batteryCombined != BATTERY_UNKNOWN
                 || batteryLeft != BATTERY_UNKNOWN

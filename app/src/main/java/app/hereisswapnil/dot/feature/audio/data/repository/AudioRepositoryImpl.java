@@ -1,12 +1,11 @@
 package app.hereisswapnil.dot.feature.audio.data.repository;
 
-import android.Manifest;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -109,45 +108,99 @@ public final class AudioRepositoryImpl implements AudioRepository {
 
     @Override
     public ZapResult zap() {
+        return connect(null);
+    }
+
+    private BluetoothAdapter adapter() {
+        BluetoothManager manager = context.getSystemService(BluetoothManager.class);
+        return manager == null ? null : manager.getAdapter();
+    }
+
+    private String alias(BluetoothDevice device) {
+        try {
+            String name = device.getAlias();
+            return name == null ? device.getName() : name;
+        } catch (SecurityException revoked) {
+            return null;
+        }
+    }
+
+    @Override
+    public List<HeadsetDevice> pairedAudio() {
+        List<HeadsetDevice> result = new ArrayList<>();
+        BluetoothAdapter ad = adapter();
+        if (ad == null || !isPermissionGranted() || !ad.isEnabled()) return result;
+        String targets = prefs.getString(KEY_ZAP_TARGETS,"");
+        try {
+            for (BluetoothDevice device : ad.getBondedDevices()) {
+                String name = alias(device);
+                if (name == null || name.isBlank()) continue;
+                String address = device.getAddress();
+                var type = device.getBluetoothClass();
+                boolean connected = dataSource.devices.containsKey(address);
+                if (!connected && !matches(targets,address,name)) {
+                    if (type == null) continue;
+                    int major = type.getMajorDeviceClass();
+                    if (major != BluetoothClass.Device.Major.AUDIO_VIDEO
+                            && !(major == BluetoothClass.Device.Major.UNCATEGORIZED
+                            && type.hasService(BluetoothClass.Service.AUDIO))) continue;
+                }
+                result.add(new HeadsetDevice.Builder().name(name).address(address).isConnected(connected).build());
+            }
+        } catch (SecurityException revoked) {
+            return java.util.Collections.emptyList();
+        }
+        result.sort(java.util.Comparator.comparing((HeadsetDevice d) -> !d.isConnected)
+                .thenComparing(d -> d.name,String.CASE_INSENSITIVE_ORDER));
+        return result;
+    }
+
+    static boolean matches(String targets,String address,String name) {
+        for (String raw : targets.split(",")) {
+            String target = raw.trim();
+            if (!target.isEmpty() && (target.equalsIgnoreCase(address)
+                    || name.toLowerCase(java.util.Locale.ROOT).contains(target.toLowerCase(java.util.Locale.ROOT))))
+                return true;
+        }
+        return false;
+    }
+
+    @Override
+    public ZapResult connect(String address) {
         PresetRegistry.Defaults def = presets.defaults();
         if (!prefs.getBoolean(KEY_ZAP_ENABLED, def.zapEnabled)) return ZapResult.UNAVAILABLE;
-        BluetoothManager bm = context.getSystemService(BluetoothManager.class);
-        BluetoothAdapter ad = bm != null ? bm.getAdapter() : null;
+        BluetoothAdapter ad = adapter();
         if (ad == null) return ZapResult.UNAVAILABLE;
-        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            return ZapResult.NO_PERMISSION;
-        }
+        if (!isPermissionGranted()) return ZapResult.NO_PERMISSION;
         if (!ad.isEnabled()) return ZapResult.BLUETOOTH_DISABLED;
-        if (!dataSource.devices.isEmpty()) return ZapResult.ALREADY_CONNECTED;
-
+        if (address == null ? !dataSource.devices.isEmpty() : dataSource.devices.containsKey(address))
+            return ZapResult.ALREADY_CONNECTED;
         String last = prefs.getString(KEY_LAST_HEADSET, "");
         boolean preferLast = prefs.getBoolean(KEY_ZAP_PREFER_LAST, def.zapPreferLast);
-        String targetsStr = prefs.getString(KEY_ZAP_TARGETS, "");
-        List<String> targets = new ArrayList<>();
-        if (!targetsStr.isEmpty()) {
-            for (String t : targetsStr.split(",")) {
-                if (!t.trim().isEmpty()) targets.add(t.trim().toLowerCase(java.util.Locale.ROOT));
-            }
-        }
-        if (targets.isEmpty()) return ZapResult.NO_TARGETS_CONFIGURED;
-
+        String targets = prefs.getString(KEY_ZAP_TARGETS, "");
+        if (address == null && targets.isEmpty()) return ZapResult.NO_TARGETS_CONFIGURED;
         List<String> names = new ArrayList<>();
-        for (BluetoothDevice d : ad.getBondedDevices()) {
-            String name = dataSource.name(d);
-            String addr = d.getAddress();
-            boolean match = false;
-            for (String t : targets) {
-                if (addr.equalsIgnoreCase(t) || name.toLowerCase(java.util.Locale.ROOT).contains(t)) {
-                    match = true;
-                    break;
-                }
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> ambiguous = new java.util.HashSet<>();
+        try {
+            for (BluetoothDevice device : ad.getBondedDevices()) {
+                String name = alias(device);
+                if (name == null || name.isBlank()) continue;
+                if (!seen.add(name)) ambiguous.add(name);
+                String addr = device.getAddress();
+                if (address != null ? !addr.equals(address) : !matches(targets,addr,name)) continue;
+                if (preferLast && addr.equals(last)) names.add(0,name);
+                else names.add(name);
             }
-            if (!match) continue;
-            if (preferLast && addr.equals(last)) names.add(0, name);
-            else names.add(name);
+        } catch (SecurityException revoked) {
+            return ZapResult.NO_PERMISSION;
         }
         if (names.isEmpty()) return ZapResult.NO_PAIRED_MATCH;
-
+        if (ambiguous.contains(names.get(0))) return ZapResult.ACCESSIBILITY_REQUIRED;
+        names.removeAll(ambiguous);
+        if (address != null && !matches(targets,address,names.get(0))) {
+            prefs.edit().putString(KEY_ZAP_TARGETS,targets.isEmpty() ? address : targets + "," + address).apply();
+        }
         return LockService.connect(names) ? ZapResult.STARTED : ZapResult.ACCESSIBILITY_REQUIRED;
     }
 
@@ -190,7 +243,7 @@ public final class AudioRepositoryImpl implements AudioRepository {
             Integer b = dataSource.battery.get(addr);
             HeadsetProtocolChannel ch = controls.get(addr);
             HeadsetSpec spec = ch != null ? ch.spec : registry.match(dev);
-            if (spec != null && !addr.equals(prefs.getString(KEY_LAST_HEADSET, ""))) {
+            if (cachedDevices.stream().noneMatch(old -> old.address.equals(addr)) && !addr.equals(prefs.getString(KEY_LAST_HEADSET, ""))) {
                 prefs.edit().putString(KEY_LAST_HEADSET, addr).apply();
             }
             HeadsetDevice.Builder builder = new HeadsetDevice.Builder()

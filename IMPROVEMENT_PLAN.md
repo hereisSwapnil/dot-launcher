@@ -15,13 +15,13 @@ Keep the home screen quiet. Search finds installed apps and their published shor
 | Settings | Choose appearance and layouts inline, toggle clock and date options, search hidden apps, edit and practice five gestures. | The editor leaves swipe up, horizontal navigation and long press alone. Profiles share appearance and gesture bindings. |
 | Usage | Tap screen time to view today's most used apps and seven daily totals using one foreground-session calculation. | Usage access is optional. The calculation credits the most recently resumed app and depends on available event history. |
 | Configuration | Preview on device or through ADB, save a private rollback snapshot before import, retain component and profile IDs, require confirmed exports and validate local files. | JSON exports cover the active layout. The private rollback includes all saved layouts. Previous wallpaper images are outside the snapshot. |
-| Integrations | Stop logging raw delivery notification text. Hold a delivery to see its update time or hide that app’s orders locally. Add headset status and connection feedback. | Hiding is temporary and does not dismiss the source notification. |
+| Integrations | Stop logging raw delivery notification text. Hold a delivery to see its update time or hide that app’s orders locally. Show headset battery levels, offer a paired-device picker and keep connected taps silent. | Hiding is temporary and does not dismiss the source notification. |
 
 See [Using Dot](README.md#using-dot) and the [configuration guide](CONFIGURATION.md).
 
 ## Verification record
 
-- Run `./gradlew testDebugUnitTest lintDebug assembleDebug`. The suite has 28 tests, including full-page rejection, atomic move and undo, stale undo, profile isolation, schedule boundaries, preview warnings and offline work-component identity.
+- Run `./gradlew testDebugUnitTest lintDebug assembleDebug`. The suite has 31 tests, including full-page rejection, atomic move and undo, stale undo, profile isolation, schedule boundaries, preview warnings and offline work-component identity.
 - Galaxy A35 checks during development covered cross-page movement in both directions, page overview, dock drag and undo, screen-time details, shortcut search, optional confirmation with Go back, gesture practice, verified export and rejected preview. The latest A35 pass also covered app and dock actions, page selection, delay editing, Settings scrolling, gesture practice and hidden-app filtering. Back discarded a pending hidden-app change. The exported configuration matched before and after testing.
 - Signed release builds require a matching local signing configuration. ADB preview and export work without changing the default launcher or applying test configurations.
 

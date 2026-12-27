@@ -20,6 +20,7 @@ import app.hereisswapnil.dot.feature.audio.data.datasource.HeadsetRegistry;
  */
 public final class AudioConfigSection implements ConfigSection {
 
+    public static final String SHOW_BUTTON = "showHeadphoneButton";
     private static final String KEY_ZAP_ENABLED     = "zapEnabled";
     private static final String KEY_ZAP_PREFER_LAST = "zapPreferLast";
     private static final String KEY_ZAP_TARGETS     = "zapTargets";
@@ -39,6 +40,9 @@ public final class AudioConfigSection implements ConfigSection {
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
         ConfigValues.expect(root, "zap_bluetooth", Boolean.class, JSONArray.class);
         PresetRegistry.Defaults def = presets.defaults();
+        ConfigValues.expect(root, "show_headphone_button", Boolean.class);
+        if (root.has("show_headphone_button"))
+            ed.putBoolean(SHOW_BUTTON, root.optBoolean("show_headphone_button"));
         Object zapVal = root.has("zap_bluetooth") ? root.opt("zap_bluetooth")
                 : (root.has("zap_devices") ? root.opt("zap_devices") : null);
 
@@ -96,10 +100,13 @@ public final class AudioConfigSection implements ConfigSection {
         SharedPreferences p = PrefKeys.prefs(ctx);
         JSONObject out = new JSONObject();
         try {
+            out.put("show_headphone_button", p.getBoolean(SHOW_BUTTON, true));
             boolean zapEn = p.getBoolean(KEY_ZAP_ENABLED, def.zapEnabled);
             String targets = p.getString(KEY_ZAP_TARGETS, "");
             if (!zapEn) {
                 out.put("zap_bluetooth", false);
+            } else if (targets.isEmpty()) {
+                out.put("zap_bluetooth", true);
             } else {
                 JSONArray arr = new JSONArray();
                 if (!targets.isEmpty()) {

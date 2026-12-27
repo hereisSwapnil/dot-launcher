@@ -113,7 +113,7 @@ public final class PermissionHelper {
         }
         if (!isAccessibilityEnabled(activity)) {
             items.add(new SetupPromptDialog.Item(
-                    "Double-tap lock & Zap",
+                    "Double-tap lock & headphones",
                     "Sleep screen & quick-connect headsets",
                     "Enable",
                     () -> safeStart(activity, Settings.ACTION_ACCESSIBILITY_SETTINGS)));

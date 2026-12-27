@@ -15,6 +15,10 @@ Check that the export reflects your latest changes before editing. The script re
 
 Keep personal config files under the Git-ignored `.local/` directory. They can contain installed app names, labels and paired device names.
 
+## Headphone shortcut
+
+Set `show_headphone_button` to `false` to hide the Home icon while keeping the `zap` gesture available. Set `zap_bluetooth` to a list of paired device names, name fragments or Bluetooth addresses. Choosing a new device in the picker adds its address to this list. Treat exports as private. Set `zap_prefer_last` to `true` to prefer the last connected match. Setting `zap_bluetooth` to `false` disables reconnect and clears the target list.
+
 ## Edit a layout
 
 The [example](config.example.json) shows a complete setup. This excerpt illustrates how related fields work together.

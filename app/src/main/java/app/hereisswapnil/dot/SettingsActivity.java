@@ -216,6 +216,14 @@ public class SettingsActivity extends Activity {
         flag("Date","showDate",appearance.showDate);
         flag("Next alarm","nextAlarm",prefs.getBoolean("nextAlarm",false));
         section("Navigation");
+        String buttonKey = app.hereisswapnil.dot.feature.audio.data.config.AudioConfigSection.SHOW_BUTTON;
+        boolean showButton = prefs.getBoolean(buttonKey,true) && appearance.zapEnabled;
+        toggle("Headphone button",showButton,() -> {
+            var editor = prefs.edit().putBoolean(buttonKey,!showButton);
+            if (!showButton) editor.putBoolean("zapEnabled",true);
+            editor.apply();
+            render();
+        });
         row("Gestures", "Assign actions and try gestures", this::gestures);
         row("Hidden apps", appRepository.getHiddenKeys().size() + " hidden", () ->
                 pickHiddenApps("Hidden apps", a -> a.key));
@@ -368,7 +376,7 @@ public class SettingsActivity extends Activity {
         box.addView(control,-1,-2);
     }
 
-    private String readable(String id) { return id.toLowerCase(java.util.Locale.ROOT).replace('_',' '); }
+    private String readable(String id) { return "zap".equals(id) ? "Connect headphones" : id.toLowerCase(java.util.Locale.ROOT).replace('_',' '); }
 
     private void gestures() {
         List<GestureType> types = java.util.Arrays.asList(GestureType.DOUBLE_TAP,GestureType.SWIPE_DOWN,

@@ -38,7 +38,7 @@ Measured directly from on-device Android `UsageStatsManager` history:
 - **Fast fuzzy search** — Swipe up and start typing to find any app, even with typos or work-profile apps
 - **Mindful delays** — Add a short pause before opening distracting apps to break autopilot habits
 - **Live delivery rings** — Passive ETA countdown rings for active food and grocery orders right on your home screen
-- **Instant headset controls** — Quick-connect paired Bluetooth headphones with Zap and switch ANC/Ambient modes inline
+- **Instant headset controls** — Reconnect headphones, check reported battery levels and switch supported noise-control modes on Home
 - **Effortless gestures** — Double-tap to lock, swipe down for notifications, and swipe across custom icon pages
 
 ## Using Dot
@@ -54,9 +54,12 @@ Measured directly from on-device Android `UsageStatsManager` history:
 | Manage an app | Hold and release without moving. Tap **Pin** or **Unpin** for Home, **Pages** for icon pages, or **Dock** for apps and shortcuts. **Earlier** and **Later** move an item one slot. |
 | Find an app | Swipe up and type its original or custom name. Go opens the bold first match. The first app can also offer up to two shortcuts. A blank search or no matches opens nothing. |
 | Pause before launching | Long-press an app and choose **Delay**. Choose a per-app duration or leave it blank for the default. Enable **Ask before opening** for a second choice after the pause. |
+| Connect headphones | Tap the headphone icon to reconnect. Hold it to choose a paired audio device. Tapping while connected is silent. |
 | Open Dot settings | Hold empty space, then tap the gear in the overview. |
 
 On an icon page, **Move** transfers the icon to another page. **Pages** lets you select several pages at once. Full pages are dimmed unless the app is already there. Tap **Save** to apply the selection or Back to discard it. Cross-page moves append to the destination. Export the current layout before applying a configuration.
+
+Under **Dot settings → Navigation**, turn off **Headphone button** to hide the icon. To reconnect by gesture, choose **Gestures**, select a gesture and assign **Connect headphones**. Automatic connection uses Dot’s accessibility service. Without it, Dot opens Android Bluetooth settings.
 
 Tap screen time to see today’s top apps and the past seven days. In Dot settings, tap a theme, text size, alignment or icon style to apply it immediately. Use **Gestures → Try gestures** to practice without triggering actions.
 

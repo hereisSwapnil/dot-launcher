@@ -37,5 +37,7 @@ public interface AudioRepository {
     HeadsetDevice getCurrentDevice();
 
     ZapResult zap();
+    List<HeadsetDevice> pairedAudio();
+    ZapResult connect(String address);
     void setMode(HeadsetMode mode);
 }

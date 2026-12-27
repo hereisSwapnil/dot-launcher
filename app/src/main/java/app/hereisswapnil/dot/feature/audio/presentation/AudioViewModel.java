@@ -51,6 +51,9 @@ public final class AudioViewModel implements AudioRepository.Listener {
         return zapHeadset.execute();
     }
 
+    public List<HeadsetDevice> pairedAudio() { return repository.pairedAudio(); }
+    public AudioRepository.ZapResult connect(String address) { return repository.connect(address); }
+
     public void cycleMode() {
         setModeUseCase.cycleNext();
     }
