@@ -89,7 +89,6 @@ import app.hereisswapnil.dot.feature.home.presentation.PageOverview;
 
 import app.hereisswapnil.dot.feature.home.presentation.HomeViewModel;
 import app.hereisswapnil.dot.feature.home.presentation.HorizontalPagerController;
-import app.hereisswapnil.dot.feature.navigation.RunGuidance;
 import app.hereisswapnil.dot.feature.navigation.RunPage;
 import app.hereisswapnil.dot.feature.home.presentation.widget.ClockWidget;
 import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppRegistry;
@@ -154,8 +153,7 @@ public class HomeActivity extends Activity {
     private boolean drawerOpen;
     private boolean sidePageOpen;
     private RunPage runPage;
-    private static boolean returnToRun;
-    private final Runnable refreshRunPage = () -> runPage.refresh();
+    private boolean runMapTouch;
     private int lastPage = -1;
     private TextView positionHint;
     private boolean dirty = true;
@@ -240,6 +238,7 @@ public class HomeActivity extends Activity {
                             page != HorizontalPagerController.RUN_PAGE
                                     && settingsVm.getAppearance().lightSystemBars ? light : 0, light);
                 }
+                runPage.setActive(resumed && page == HorizontalPagerController.RUN_PAGE);
                 boolean wasOpen = sidePageOpen;
                 sidePageOpen = page != -1;
                 if (page != lastPage) {
@@ -307,11 +306,7 @@ public class HomeActivity extends Activity {
         resumed = true;
         refreshLayout.run();
         restyleIfDirty();
-        RunGuidance.observe(refreshRunPage);
-        if (returnToRun) {
-            returnToRun = false;
-            pager.goTo(HorizontalPagerController.RUN_PAGE, width(), false);
-        }
+        runPage.setActive(pager.getCurrentPage() == HorizontalPagerController.RUN_PAGE);
         ordersVm.setObserver(state -> orderWidget.update(state.orders));
         runStartupPermissions();
         h.postDelayed(() -> {
@@ -324,7 +319,7 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
-        RunGuidance.unobserve(refreshRunPage);
+        runPage.setActive(false);
         h.removeCallbacks(refreshLayout);
         if (setupDialog != null) {
             setupDialog.dismiss();
@@ -356,6 +351,7 @@ public class HomeActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        runPage.destroy();
         la.unregisterCallback(appsChanged);
         audioVm.stop();
         audioVm.destroy();
@@ -371,6 +367,12 @@ public class HomeActivity extends Activity {
     }
 
     @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (runPage != null) runPage.lowMemory();
+    }
+
+    @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_ROLE_HOME) {
@@ -381,6 +383,10 @@ public class HomeActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == RunPage.LOCATION_REQUEST) {
+            runPage.permissionResult();
+            return;
+        }
         audioVm.sync();
         if ((code == 7 || code == 8) && audioVm.isPermissionGranted()) {
             if (code == 8) chooseHeadphones();
@@ -442,7 +448,16 @@ public class HomeActivity extends Activity {
             return overview.onTouchEvent(ev);
         }
         if (overview != null || panel != null) return super.dispatchTouchEvent(ev);
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) dragCaptured = false;
+        if (action == MotionEvent.ACTION_DOWN) {
+            dragCaptured = false;
+            runMapTouch = !drawerOpen && !delayManager.isShowing()
+                    && pager.getCurrentPage() == HorizontalPagerController.RUN_PAGE
+                    && runPage.isMapTouch(ev.getX(), ev.getY());
+        }
+        if (runMapTouch) {
+            super.dispatchTouchEvent(ev);
+            return true;
+        }
         if (reorder.active() && !dragCaptured) {
             dragCaptured = true;
             MotionEvent cancel = MotionEvent.obtain(ev);
@@ -494,7 +509,7 @@ public class HomeActivity extends Activity {
     private void buildUi() {
         root = new FrameLayout(this);
 
-        runPage = new RunPage(this, this::showMainPage, this::openRunMaps, this::openFloatingMapSettings);
+        runPage = new RunPage(this, this::showMainPage);
         runPage.setVisibility(View.INVISIBLE);
         home = vbox();
         home.setLongClickable(true);
@@ -1375,38 +1390,6 @@ public class HomeActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- navigation
-
-    private void openFloatingMapSettings() {
-        Intent settings = new Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS",
-                Uri.fromParts("package", RunGuidance.MAPS_PACKAGE, null));
-        returnToRun = true;
-        try {
-            startActivity(settings);
-        } catch (android.content.ActivityNotFoundException unavailable) {
-            returnToRun = false;
-            toast("Picture-in-picture settings are unavailable");
-        }
-    }
-
-    private void openRunMaps() {
-        if (!PermissionHelper.isNotificationAccessGranted(this)) {
-            returnToRun = true;
-            PermissionHelper.safeStart(this, android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-            return;
-        }
-        returnToRun = true;
-        Intent maps = getPackageManager().getLaunchIntentForPackage(RunGuidance.MAPS_PACKAGE);
-        if (maps != null) {
-            try {
-                startActivity(maps);
-                return;
-            } catch (android.content.ActivityNotFoundException ignored) {
-                // The app may have been disabled since the intent was resolved.
-            }
-        }
-        returnToRun = false;
-        toast("Google Maps is unavailable");
-    }
 
     private void showDrawer() {
         if (drawerOpen) return;
