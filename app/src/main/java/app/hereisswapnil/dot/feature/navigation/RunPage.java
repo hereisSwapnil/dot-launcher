@@ -55,6 +55,7 @@ import static org.maplibre.android.style.layers.PropertyFactory.*;
 
 public final class RunPage extends LinearLayout {
     public static final int LOCATION_REQUEST = 27;
+    public static final int VOICE_REQUEST = 28;
 
     private static final double FOLLOW_ZOOM = 18.3;
     private static final int MUTED = 0xffadadad;
@@ -68,7 +69,8 @@ public final class RunPage extends LinearLayout {
     private final Activity host;
     private final FrameLayout mapFrame;
     private final TextView caption, instruction, detail, demoButton, mapNotice;
-    private final ImageButton recenter, routeAction, endAction;
+    private final ImageButton recenter, searchAction, routeAction, endAction;
+    private final DestinationSearch search;
     private final RunHeading headingSensor;
     private final LocationManager locationManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -83,7 +85,7 @@ public final class RunPage extends LinearLayout {
     private CircleLayer positionDot;
     private float magneticHeading = Float.NaN, declination, demoHeading = Float.NaN;
     private boolean active, locate, tracking, loading, demo, following, destroyed;
-    private String error;
+    private String error, destinationName;
     private LatLng position, destination;
     private Location fix;
     private WalkingRoute route;
@@ -94,6 +96,7 @@ public final class RunPage extends LinearLayout {
     public RunPage(Activity host, Runnable goHome) {
         super(host);
         this.host = host;
+        search = new DestinationSearch(host, VOICE_REQUEST, this::selectDestination);
         locationManager = host.getSystemService(LocationManager.class);
         headingSensor = new RunHeading(host, bearing -> {
             magneticHeading = bearing;
@@ -128,6 +131,8 @@ public final class RunPage extends LinearLayout {
         LinearLayout controls = new LinearLayout(host);
         controls.setOrientation(VERTICAL);
         recenter = mapButton(controls);
+        searchAction = mapButton(controls);
+        control(searchAction, R.drawable.run_search, "Find a destination", search::show);
         routeAction = mapButton(controls);
         endAction = mapButton(controls);
         FrameLayout.LayoutParams controlParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
@@ -182,6 +187,7 @@ public final class RunPage extends LinearLayout {
     public void destroy() {
         setActive(false);
         destroyed = true;
+        search.destroy();
         cancelRequest();
         router.shutdownNow();
         if (mapView != null) mapView.onDestroy();
@@ -230,6 +236,7 @@ public final class RunPage extends LinearLayout {
             map.addOnMapClickListener(point -> {
                 if (!locate || tracking || loading || demo) return false;
                 destination = point;
+                destinationName = null;
                 error = null;
                 drawSources();
                 refresh();
@@ -323,16 +330,31 @@ public final class RunPage extends LinearLayout {
         return host.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
+    public boolean voiceResult(int result, android.content.Intent data) {
+        return search.voiceResult(result, data);
+    }
+
+    private void selectDestination(DestinationSearch.Place place) {
+        destination = place.point();
+        destinationName = place.name();
+        following = false;
+        error = null;
+        drawSources();
+        if (map != null) map.animateCamera(CameraUpdateFactory.newLatLngZoom(destination, 16.5), 350);
+        if (!locate || position == null) useLocation();
+        refresh();
+    }
+
     private void useLocation() {
+        locate = true;
         if (!hasLocationPermission()) {
             host.requestPermissions(new String[] {
                     Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
             }, LOCATION_REQUEST);
             return;
         }
-        resetRoute();
-        locate = true;
-        following = true;
+        error = null;
+        following = destination == null;
         startLocation();
         refresh();
     }
@@ -498,6 +520,7 @@ public final class RunPage extends LinearLayout {
         fix = null;
         route = null;
         position = destination = null;
+        destinationName = null;
         error = null;
         drawSources();
         refresh();
@@ -536,6 +559,7 @@ public final class RunPage extends LinearLayout {
             }
         });
         recenter.setVisibility(loading && !demo ? GONE : VISIBLE);
+        searchAction.setVisibility(loading || demo || tracking ? GONE : VISIBLE);
         recenter.setSelected(following && position != null);
         control(endAction, loading || !tracking ? R.drawable.run_cancel : R.drawable.run_stop,
                 loading ? "Cancel route request" : tracking ? demo ? "End demo" : "End route" : "Cancel destination",
@@ -549,7 +573,7 @@ public final class RunPage extends LinearLayout {
         } else if (error != null) {
             setText(instruction, error);
             detail.setText("");
-            if (!demo && destination != null) {
+            if (!demo && destination != null && position != null) {
                 control(routeAction, R.drawable.run_replan, "Retry route", this::startRoute);
             }
         } else if (route != null) {
@@ -560,12 +584,15 @@ public final class RunPage extends LinearLayout {
             });
             showGuidance();
         } else if (locate) {
-            setText(instruction, position == null ? "Finding your location…" : "Pick a destination on the map");
-            detail.setText(destination == null ? "" : "Destination pinned");
-            if (destination != null) control(routeAction, R.drawable.run_start, "Start route", this::startRoute);
+            setText(instruction, destinationName != null ? destinationName
+                    : position == null ? "Finding your location…" : "Pick a destination");
+            detail.setText(position == null ? "Waiting for GPS" : destination == null ? "Search or tap the map" : "Destination pinned");
+            if (position != null && destination != null) {
+                control(routeAction, R.drawable.run_start, "Start route", this::startRoute);
+            }
         } else {
             setText(instruction, "Choose a route");
-            detail.setText("Tap the location icon, then pick a destination.");
+            detail.setText("Search for a place or tap the location icon to choose on the map.");
         }
     }
 

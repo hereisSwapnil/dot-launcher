@@ -375,7 +375,9 @@ public class HomeActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == REQ_ROLE_HOME) {
+        if (req == RunPage.VOICE_REQUEST && runPage.voiceResult(res, data)) {
+            pager.goTo(HorizontalPagerController.RUN_PAGE, width(), false);
+        } else if (req == REQ_ROLE_HOME) {
             homeVm.load();
         }
     }
