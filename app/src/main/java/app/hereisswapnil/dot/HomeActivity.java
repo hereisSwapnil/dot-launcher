@@ -106,6 +106,8 @@ public class HomeActivity extends Activity {
     private static final int DRAWER = 0, HOME = 1, ICONS = 2;
     private static final int REQ_BT = 7, REQ_ROLE_HOME = 8;
     private static final String KEY_SETUP_DISMISSED = "setupSheetDismissed";
+    private static final String GOOGLE_SEARCH_SHORTCUT =
+            "com.google.android.googlequicksearchbox\ttext_static_shortcut\t";
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private LauncherApps la;
@@ -729,7 +731,7 @@ public class HomeActivity extends Activity {
             });
             iv.setOnClickListener(v -> openDock(e, v));
             int idx = n;
-            reorder.bind(iv, e, () -> dockMenu(iv, e, idx),
+            reorder.bind(iv, e, () -> dockLongPress(iv, e, idx),
                     target -> saveEdit(new LayoutEdits().change("dock", entries,
                             ReorderDrag.moved(entries, e, target))));
             if (n > 0) dock.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
@@ -744,6 +746,20 @@ public class HomeActivity extends Activity {
             }
         }
         dock.setVisibility(dock.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void dockLongPress(View anchor, String entry, int index) {
+        if (entry.startsWith(GOOGLE_SEARCH_SHORTCUT)) {
+            openGoogleQrScanner();
+            return;
+        }
+        dockMenu(anchor, entry, index);
+    }
+
+    private void openGoogleQrScanner() {
+        Intent scanner = new Intent("com.google.android.gms.mlkit_barcode_ui.SCAN_QR_CODE")
+                .setPackage("com.google.android.gms");
+        safeStart(scanner);
     }
 
     private static Drawable glyph(Drawable d) {
