@@ -27,10 +27,20 @@ public class AdbReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context c, Intent i) {
+        boolean ordered = isOrderedBroadcast();
         PendingResult done = goAsync();
         new Thread(() -> {
             try {
-                apply(c, i);
+                if (i.getAction() != null && i.getAction().endsWith(".APPLY_CONFIG")) {
+                    ConfigManager.ApplyResult result = applyConfig(c, i);
+                    Log.i(TAG, "APPLY_CONFIG " + result);
+                    if (ordered) {
+                        done.setResultCode(result == ConfigManager.ApplyResult.APPLIED ? 1 : 0);
+                        done.setResultData(result.name());
+                    }
+                } else {
+                    apply(c, i);
+                }
             } catch (Exception e) {
                 Log.e(TAG, "failed", e);
             } finally {
@@ -39,27 +49,22 @@ public class AdbReceiver extends BroadcastReceiver {
         }).start();
     }
 
+    private static ConfigManager.ApplyResult applyConfig(Context c, Intent i) {
+        ConfigManager manager = DotApp.from(c).configManager;
+        String json = i.getStringExtra("json");
+        if (json != null) return manager.apply(c, json);
+        String path = i.getStringExtra("path");
+        File file = path != null ? new File(path)
+                : new File(c.getExternalFilesDir(null), "config.json");
+        return manager.applyFile(c, file);
+    }
+
     static void apply(Context c, Intent i) {
         String action = i.getAction();
         if (action == null) return;
 
         AppContainer container = DotApp.from(c);
         ConfigManager configManager = container.configManager;
-
-        if (action.endsWith(".APPLY_CONFIG")) {
-            String json = i.getStringExtra("json");
-            if (json != null && !json.trim().isEmpty()) {
-                boolean ok = configManager.apply(c, json);
-                Log.i(TAG, "APPLY_CONFIG (inline json): " + (ok ? "success" : "failed"));
-                return;
-            }
-            String path = i.getStringExtra("path");
-            File file = path != null ? new File(path)
-                    : new File(c.getExternalFilesDir(null), "config.json");
-            boolean ok = configManager.applyFile(c, file);
-            Log.i(TAG, "APPLY_CONFIG (" + file.getAbsolutePath() + "): " + (ok ? "success" : "failed"));
-            return;
-        }
 
         if (action.endsWith(".EXPORT_CONFIG")) {
             String path = i.getStringExtra("path");

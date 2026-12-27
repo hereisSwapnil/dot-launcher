@@ -69,7 +69,8 @@ public final class ActionExecutorImpl implements ActionExecutor {
                 break;
             case OPEN_APP:
             default:
-                launchPackage(actionId != null ? actionId.trim() : "");
+                if (host != null) host.openPackage(actionId.trim());
+                else launchPackage(actionId.trim());
                 break;
         }
     }
@@ -101,11 +102,19 @@ public final class ActionExecutorImpl implements ActionExecutor {
         }
     }
 
+    // Some devices expose this legacy service without a public Context constant.
+    @android.annotation.SuppressLint("WrongConstant")
     private void expandShadeReflection() {
         try {
             Object sb = context.getSystemService("statusbar");
-            if (sb != null) sb.getClass().getMethod("expandNotificationsPanel").invoke(sb);
-        } catch (Exception ignored) {}
+            if (sb != null) {
+                sb.getClass().getMethod("expandNotificationsPanel").invoke(sb);
+                return;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w(TAG, "Notification shade unavailable", e);
+        }
+        Toast.makeText(context, "Enable Dot accessibility to open notifications", Toast.LENGTH_SHORT).show();
     }
 
     private void launchPackage(String pkg) {

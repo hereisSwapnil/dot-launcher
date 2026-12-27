@@ -41,6 +41,9 @@ public interface ConfigSection {
      */
     void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx);
 
+    /** Perform external effects only after every section has succeeded and settings are saved. */
+    default void afterCommit(Context ctx) throws Exception {}
+
     /**
      * Export this section's current state as a JSON object.
      * Return an empty {@code JSONObject} if nothing should be exported.

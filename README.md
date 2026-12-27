@@ -3,7 +3,7 @@
 
   **An AI-first, distraction-free Android launcher.**
 
-  Built native in Java with zero bloat—designed so AI agents can set up your home screen, configs, gestures, and features from a single file.
+  A native Java launcher for Android 12 and newer. Arrange apps directly on your phone or use a JSON file you or an AI agent can edit.
 </div>
 
 ---
@@ -41,9 +41,34 @@ Measured directly from on-device Android `UsageStatsManager` history:
 - **Instant headset controls** — Quick-connect paired Bluetooth headphones with Zap and switch ANC/Ambient modes inline
 - **Effortless gestures** — Double-tap to lock, swipe down for notifications, and swipe across custom icon pages
 
-## Config & setup
+## Using Dot
 
-Everything in Dot is driven by a human-readable JSON file—see [config.example.json](config.example.json) for a full sample setup covering themes, gestures, mindful delays, dock shortcuts, and pages.
+| To do this | Gesture |
+| --- | --- |
+| Reorder favorites | Hold a name until it lifts, drag up or down, then release. |
+| Reorder icons | Hold an icon and drag to a new position on the same page. Nearby icons move to preview the order. |
+| Open the app menu | Hold and release without moving. Choose **Move** to reorder one step at a time, or **More** for icon pages, bottom bar, app info and uninstall. |
+| Find an app | Swipe up and type its original or custom name. Go opens the bold first match. A blank search or no matches opens nothing. |
+| Pause before launching | Long-press an app and choose **Add mindful delay**. Tap the countdown or press Back to cancel in normal mode. |
+| Open Dot settings | Long-press an empty area of Home. |
+
+Dragging changes the order within a list or page. To put an app on another page, use **More → Icon pages…**. To keep your changes when applying a config later, export the current layout first.
+
+## Build and install
+
+Use JDK 17, Android SDK Platform 36 and ADB. Connect one authorized device running Android 12 or later.
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+adb devices
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Choose Dot as your default Home app in Android settings. If Dot is already installed, use an APK signed with the same key to preserve your setup. A debug build cannot update a release build signed with a different key.
+
+## Config and setup
+
+Start with [config.example.json](config.example.json) or export your current layout. The [configuration guide](CONFIGURATION.md) covers backups, app labels, mindful delays and how to read import results.
 
 Built-in presets and device definitions live in:
 - [presets.json](app/src/main/assets/presets.json) — themes, font sizes, alignments, and clock/date formats
@@ -51,7 +76,9 @@ Built-in presets and device definitions live in:
 - [headsets.json](app/src/main/assets/headsets.json) — supported Bluetooth ANC profiles
 - [delivery_apps.json](app/src/main/assets/delivery_apps.json) — supported delivery tracking apps
 
-To build, install, or push a config to your device with one command, see [Justfile](Justfile) (`just deploy`, `just push`, `just export`).
+The [Justfile](Justfile) includes shortcuts for development. `just deploy` installs a debug build and applies a local configuration if present. Use `just push` for configuration changes alone.
+
+See the [improvement plan](IMPROVEMENT_PLAN.md) for completed work, device checks and remaining priorities.
 
 ---
 

@@ -12,6 +12,7 @@ import java.util.Set;
 
 import app.hereisswapnil.dot.core.config.AppKeyResolver;
 import app.hereisswapnil.dot.core.config.ConfigSection;
+import app.hereisswapnil.dot.core.config.ConfigValues;
 import app.hereisswapnil.dot.core.config.PresetRegistry;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 
@@ -40,6 +41,9 @@ public final class WellbeingConfigSection implements ConfigSection {
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
         PresetRegistry.Defaults def = presets.defaults();
 
+        ConfigValues.expect(root, "digital_wellbeing", JSONObject.class);
+        ConfigValues.expect(root, "screen_time", Boolean.class);
+        ConfigValues.expect(root, "strict_delay", Boolean.class);
         if (root.has("screen_time")) {
             ed.putBoolean(KEY_SCREENTIME, root.optBoolean("screen_time", def.screenTime));
         } else if (root.has("show_screentime")) {
@@ -47,7 +51,7 @@ public final class WellbeingConfigSection implements ConfigSection {
         }
 
         if (root.has("delay_seconds")) {
-            ed.putInt(KEY_DELAY_SEC, root.optInt("delay_seconds", def.delaySeconds));
+            ed.putInt(KEY_DELAY_SEC, ConfigValues.seconds(root, "delay_seconds"));
         }
         if (root.has("strict_delay")) {
             ed.putBoolean(KEY_STRICT_DELAY, root.optBoolean("strict_delay", def.strictDelay));
@@ -55,7 +59,7 @@ public final class WellbeingConfigSection implements ConfigSection {
 
         AppKeyResolver resolver = null;
         if (root.has("delayed_apps")) {
-            JSONArray delayed = root.optJSONArray("delayed_apps");
+            JSONArray delayed = ConfigValues.strings(root, "delayed_apps");
             if (delayed != null) {
                 resolver = new AppKeyResolver(ctx);
                 applyDelayed(delayed, resolver, ed);
@@ -67,15 +71,17 @@ public final class WellbeingConfigSection implements ConfigSection {
             if (wb.has("show_screentime")) {
                 ed.putBoolean(KEY_SCREENTIME, wb.optBoolean("show_screentime", def.screenTime));
             }
+            ConfigValues.expect(wb, "mindful_delay", JSONObject.class);
             JSONObject mindful = wb.optJSONObject("mindful_delay");
             if (mindful != null) {
+                ConfigValues.expect(mindful, "strict_mode", Boolean.class);
                 if (mindful.has("duration_seconds")) {
-                    ed.putInt(KEY_DELAY_SEC, mindful.optInt("duration_seconds", def.delaySeconds));
+                    ed.putInt(KEY_DELAY_SEC, ConfigValues.seconds(mindful, "duration_seconds"));
                 }
                 if (mindful.has("strict_mode")) {
                     ed.putBoolean(KEY_STRICT_DELAY, mindful.optBoolean("strict_mode", def.strictDelay));
                 }
-                JSONArray delayed = mindful.optJSONArray("delayed_apps");
+                JSONArray delayed = ConfigValues.strings(mindful, "delayed_apps");
                 if (delayed != null) {
                     if (resolver == null) resolver = new AppKeyResolver(ctx);
                     applyDelayed(delayed, resolver, ed);

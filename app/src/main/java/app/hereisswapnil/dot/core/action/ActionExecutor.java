@@ -23,6 +23,7 @@ public interface ActionExecutor {
         void openDrawer();
         void zapBluetooth();
         void openSettings();
+        void openPackage(String packageName);
     }
 
     /**

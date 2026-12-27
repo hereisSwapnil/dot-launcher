@@ -8,6 +8,7 @@ import org.json.JSONObject;
 import java.util.List;
 
 import app.hereisswapnil.dot.core.config.ConfigSection;
+import app.hereisswapnil.dot.core.config.ConfigValues;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 import app.hereisswapnil.dot.feature.gestures.data.datasource.GestureCatalog;
 
@@ -27,6 +28,7 @@ public final class GesturesConfigSection implements ConfigSection {
 
     @Override
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
+        ConfigValues.expect(root, "gestures", JSONObject.class);
         JSONObject g = root.optJSONObject("gestures");
         if (g != null) {
             for (GestureCatalog.Entry entry : catalog.all()) {
@@ -69,6 +71,6 @@ public final class GesturesConfigSection implements ConfigSection {
     private static String resolveAction(Object val, String boolTrueAction) {
         if (val instanceof Boolean) return ((Boolean) val) ? boolTrueAction : "none";
         if (val instanceof String)  return ((String) val).trim();
-        return "none";
+        throw new IllegalArgumentException("Expected a gesture action or boolean");
     }
 }

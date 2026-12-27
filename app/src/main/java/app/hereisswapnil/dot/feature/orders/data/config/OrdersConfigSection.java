@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import app.hereisswapnil.dot.core.config.ConfigSection;
+import app.hereisswapnil.dot.core.config.ConfigValues;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 import app.hereisswapnil.dot.feature.orders.data.datasource.DeliveryAppRegistry;
 
@@ -31,6 +32,7 @@ public final class OrdersConfigSection implements ConfigSection {
 
     @Override
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
+        ConfigValues.expect(root, "delivery_tracking", Boolean.class, JSONArray.class, JSONObject.class);
         boolean defEnabled = registry.defaultEnabled();
         Object dt = root.has("delivery_tracking") ? root.opt("delivery_tracking") : null;
         if (dt instanceof Boolean) {

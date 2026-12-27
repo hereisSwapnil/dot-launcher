@@ -1,64 +1,56 @@
 package app.hereisswapnil.dot.feature.wellbeing.presentation;
 
+import android.app.Dialog;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.View;
 import android.widget.TextView;
 
-import app.hereisswapnil.dot.core.model.InstalledApp;
+import app.hereisswapnil.dot.R;
 
-/**
- * Manages the full-screen mindful-delay countdown overlay.
- *
- * <p>When the user taps a "delayed" app the overlay appears, counts down,
- * then launches the app. If strict mode is on the overlay is not cancellable.
- */
-public class MindfulDelayManager {
-
-    public interface LaunchCallback {
-        void launch(InstalledApp app);
-    }
-
-    private final TextView       overlay;
-    private final Handler        handler = new Handler(Looper.getMainLooper());
-    private final LaunchCallback launchCallback;
-
+/** A separate modal window keeps touch, keys and accessibility off the launcher underneath. */
+public final class MindfulDelayManager {
+    private final TextView overlay;
+    private final Dialog dialog;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable countdown;
 
-    public MindfulDelayManager(TextView overlay, LaunchCallback launchCallback) {
-        this.overlay        = overlay;
-        this.launchCallback = launchCallback;
+    public MindfulDelayManager(TextView overlay) {
+        this.overlay = overlay;
+        dialog = new Dialog(overlay.getContext(), android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
+        dialog.setContentView(overlay);
+        dialog.setOnCancelListener(ignored -> cancel());
     }
 
-    public void start(InstalledApp app, int delaySec, boolean strict, String label) {
-        cancel();
-        overlay.setVisibility(View.VISIBLE);
+    public void start(int delaySec, boolean strict, String label, Runnable launch) {
+        if (isShowing()) return;
+        dialog.setCancelable(!strict);
+        overlay.setOnClickListener(strict ? null : v -> cancel());
         overlay.setClickable(!strict);
-        if (!strict) overlay.setOnClickListener(v -> cancel());
-
-        final int[] left = {delaySec};
+        dialog.show();
         countdown = new Runnable() {
+            int left = delaySec;
             @Override public void run() {
-                if (left[0] == 0) {
+                if (countdown != this || !isShowing()) return;
+                if (left <= 0) {
                     cancel();
-                    launchCallback.launch(app);
+                    launch.run();
                     return;
                 }
-                overlay.setText("Opening " + label + "\n\n" + left[0] + (strict ? "" : "\n\ntap to cancel"));
-                left[0]--;
-                handler.postDelayed(this, 1_000);
+                overlay.setText(overlay.getResources().getString(
+                        strict ? R.string.opening_countdown : R.string.opening_cancel, label, left--));
+                handler.postDelayed(this, 1000);
             }
         };
-        handler.post(countdown);
+        countdown.run();
     }
 
     public void cancel() {
         if (countdown != null) handler.removeCallbacks(countdown);
         countdown = null;
-        overlay.setVisibility(View.GONE);
+        dialog.dismiss();
     }
 
     public boolean isShowing() {
-        return overlay.getVisibility() == View.VISIBLE;
+        return dialog.isShowing();
     }
 }

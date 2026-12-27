@@ -34,10 +34,22 @@ PKG="app.hereisswapnil.dot"
 TARGET_DIR="/sdcard/Android/data/$PKG/files"
 
 echo "--> Pushing $(basename "$CONFIG_FILE") to device ($TARGET_DIR/config.json)..."
-adb shell mkdir -p "$TARGET_DIR" > /dev/null 2>&1 || true
+adb shell mkdir -p "$TARGET_DIR"
 adb push "$CONFIG_FILE" "$TARGET_DIR/config.json"
 
 echo "--> Sending APPLY_CONFIG broadcast..."
-adb shell am broadcast -n "$PKG/.AdbReceiver" -a "$PKG.APPLY_CONFIG" > /dev/null 2>&1 || true
-
-echo "✓ Successfully pushed Dot Launcher configuration! Changes applied instantly."
+response=$(adb shell am broadcast -n "$PKG/.AdbReceiver" -a "$PKG.APPLY_CONFIG")
+case "$response" in
+    *'Broadcast completed: result=1, data="APPLIED"'*)
+        echo "✓ Dot Launcher applied the configuration."
+        ;;
+    *'data="EFFECT_FAILED"'*)
+        echo "Error: settings saved, but the wallpaper update failed. Check adb logcat -s DotConfig." >&2
+        exit 1
+        ;;
+    *)
+        echo "Error: Dot did not confirm the configuration. Check adb logcat -s DotConfig DotLayout." >&2
+        echo "$response" >&2
+        exit 1
+        ;;
+esac

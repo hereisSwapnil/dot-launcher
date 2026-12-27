@@ -84,6 +84,7 @@ import app.hereisswapnil.dot.feature.home.data.datasource.ShortcutDataSource;
 import app.hereisswapnil.dot.feature.home.domain.model.HomeFavorite;
 import app.hereisswapnil.dot.feature.home.domain.model.IconPage;
 import app.hereisswapnil.dot.feature.home.presentation.HomeUiState;
+import app.hereisswapnil.dot.feature.home.presentation.ReorderDrag;
 import app.hereisswapnil.dot.feature.home.presentation.HomeViewModel;
 import app.hereisswapnil.dot.feature.home.presentation.HorizontalPagerController;
 import app.hereisswapnil.dot.feature.home.presentation.widget.ClockWidget;
@@ -117,6 +118,8 @@ public class HomeActivity extends Activity {
     private AudioViewModel     audioVm;
 
     // Controllers & Widgets
+    private final ReorderDrag reorder = new ReorderDrag();
+    private boolean dragCaptured;
     private HorizontalPagerController pager;
     private CanvasGestureDetector     gestureDetector;
     private ClockWidget               clockWidget;
@@ -128,7 +131,10 @@ public class HomeActivity extends Activity {
     private FrameLayout root;
     private LinearLayout home, favBox, drawer, dock, audioBox, modeBar;
     private ImageView zap;
-    private TextView overlay;
+    private TextView overlay, noResults;
+    private final java.util.concurrent.ExecutorService iconLoader =
+            java.util.concurrent.Executors.newFixedThreadPool(3);
+    private int iconGeneration;
     private EditText search;
     private ListView list;
     private final List<View> pageViews = new ArrayList<>();
@@ -181,6 +187,17 @@ public class HomeActivity extends Activity {
         gestureVm   = c.createGestureViewModel(new ActionExecutor.HostCallbacks() {
             @Override public void openDrawer()   { showDrawer(); }
             @Override public void zapBluetooth() { zap(); }
+            @Override public void openPackage(String pkg) {
+                Intent intent = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (intent == null) {
+                    toast("App unavailable");
+                    return;
+                }
+                launchPackageAction(pkg, android.os.Process.myUserHandle(), () -> {
+                    try { startActivity(intent); }
+                    catch (RuntimeException e) { toast("App unavailable"); }
+                });
+            }
             @Override public void openSettings() { startActivity(new Intent(HomeActivity.this, SettingsActivity.class)); }
         });
 
@@ -214,6 +231,7 @@ public class HomeActivity extends Activity {
         homeVm.setObserver(this::renderHomeState);
         drawerVm.setListener(this::renderDrawerState);
         drawerVm.setOnAppsReloaded(() -> {
+            iconGeneration++;
             iconCache.clear();
             homeVm.load();
         });
@@ -255,6 +273,7 @@ public class HomeActivity extends Activity {
             setupDialog.dismiss();
             setupDialog = null;
         }
+        reorder.cancel();
         delayManager.cancel();
         screenTimeWidget.onPause();
     }
@@ -269,6 +288,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        reorder.cancel();
         delayManager.cancel();
         showHome();
         if (iconsOpen && hasWindowFocus()) showMainPage();
@@ -283,6 +303,8 @@ public class HomeActivity extends Activity {
         ordersVm.destroy();
         screenTimeWidget.onDestroy();
         wellbeingVm.destroy();
+        iconGeneration++;
+        iconLoader.shutdownNow();
         drawerVm.destroy();
         settingsVm.destroy();
         super.onDestroy();
@@ -337,6 +359,20 @@ public class HomeActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) dragCaptured = false;
+        if (reorder.active() && !dragCaptured) {
+            dragCaptured = true;
+            MotionEvent cancel = MotionEvent.obtain(ev);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            pager.onTouchEvent(cancel, width());
+            gestureDetector.onTouchEvent(cancel);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+        }
+        if (dragCaptured) {
+            if (reorder.active()) reorder.handle(ev);
+            return true;
+        }
         if (!drawerOpen && !delayManager.isShowing()) {
             if (pager.onTouchEvent(ev, width())) return true;
             gestureDetector.onTouchEvent(ev);
@@ -430,7 +466,11 @@ public class HomeActivity extends Activity {
             }
         });
         search.setOnEditorActionListener((v, a, e) -> {
-            if (list.getCount() > 0) launch((InstalledApp) list.getItemAtPosition(0), null);
+            if (drawerOpen && DrawerSubmit.accepts(v.getText().toString(), list.getCount(), a, e != null,
+                    e == null ? 0 : e.getKeyCode(), e == null ? 0 : e.getAction(),
+                    e == null ? 0 : e.getRepeatCount())) {
+                launch((InstalledApp) list.getItemAtPosition(0), null);
+            }
             return true;
         });
         list = new ListView(this);
@@ -442,17 +482,21 @@ public class HomeActivity extends Activity {
             return true;
         });
         drawer.addView(search);
+        noResults = new TextView(this);
+        noResults.setText(R.string.no_apps);
+        noResults.setPadding(0, dp(20), 0, dp(20));
+        noResults.setOnClickListener(v -> search.setText(""));
+        noResults.setVisibility(View.GONE);
+        drawer.addView(noResults);
         drawer.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
         drawer.setVisibility(View.GONE);
 
         overlay = new TextView(this);
         overlay.setGravity(Gravity.CENTER);
-        overlay.setVisibility(View.GONE);
-        delayManager = new MindfulDelayManager(overlay, app -> doLaunch(app, null));
+        delayManager = new MindfulDelayManager(overlay);
 
         root.addView(home, -1, -1);
         root.addView(drawer, -1, -1);
-        root.addView(overlay, -1, -1);
         root.setOnApplyWindowInsetsListener((v, in) -> {
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
             int p = dp(28);
@@ -522,6 +566,8 @@ public class HomeActivity extends Activity {
 
         renderAudioState(audioVm.getState());
         style(search, 22);
+        style(noResults, 18);
+        noResults.setGravity(hg);
         style(overlay, 28);
         search.setHintTextColor((fg & 0x00FFFFFF) | 0x80000000);
         search.setGravity(hg | Gravity.CENTER_VERTICAL);
@@ -556,6 +602,7 @@ public class HomeActivity extends Activity {
     // ---------------------------------------------------------------- home & drawer rendering
 
     private void renderHomeState(HomeUiState state) {
+        reorder.cancel();
         renderFavs(state.favorites);
         renderIcons(state.pages);
         renderDock(state.dockEntries);
@@ -563,15 +610,15 @@ public class HomeActivity extends Activity {
 
     private void renderFavs(List<HomeFavorite> favs) {
         favBox.removeAllViews();
+        List<String> keys = new ArrayList<>();
+        for (HomeFavorite fav : favs) keys.add(fav.key);
         for (HomeFavorite fav : favs) {
             InstalledApp a = drawerVm.getByKey(fav.key);
             if (a == null) continue;
             TextView tv = row(drawerVm.label(a), 28, 8);
             tv.setOnClickListener(v -> launch(a, v));
-            tv.setOnLongClickListener(v -> {
-                menu(v, a, HOME);
-                return true;
-            });
+            reorder.bind(tv, a.key, () -> menu(tv, a, HOME),
+                    target -> homeVm.saveFavorites(ReorderDrag.moved(keys, a.key, target)));
             favBox.addView(tv);
         }
     }
@@ -586,7 +633,8 @@ public class HomeActivity extends Activity {
             ImageView iv = new ImageView(this);
             iv.setColorFilter(new PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN));
             iv.setImageAlpha(220);
-            new Thread(() -> {
+            int generation = iconGeneration;
+            iconLoader.execute(() -> {
                 Drawable icon;
                 ShortcutInfo si = null;
                 if (app != null) icon = app.info.getBadgedIcon(0);
@@ -596,6 +644,7 @@ public class HomeActivity extends Activity {
                 }
                 ShortcutInfo found = si;
                 runOnUiThread(() -> {
+                    if (generation != iconGeneration || iv.getParent() == null) return;
                     if (icon == null) {
                         iv.setVisibility(View.GONE);
                         return;
@@ -607,7 +656,7 @@ public class HomeActivity extends Activity {
                     iv.setImageDrawable(g);
                     iv.setContentDescription(found != null ? ShortcutDataSource.label(found) : drawerVm.label(app));
                 });
-            }).start();
+            });
             iv.setOnClickListener(v -> openDock(e, v));
             int idx = n;
             iv.setOnLongClickListener(v -> {
@@ -643,11 +692,20 @@ public class HomeActivity extends Activity {
         }
         String[] p = e.split("\t");
         try {
+            UserHandle user = getSystemService(UserManager.class).getUserForSerialNumber(Long.parseLong(p[2]));
+            if (user == null) throw new IllegalArgumentException("Missing profile");
+            launchPackageAction(p[0], user, () -> openShortcut(p, user, from));
+        } catch (RuntimeException ex) {
+            toast("Shortcut unavailable");
+        }
+    }
+
+    private void openShortcut(String[] p, UserHandle user, View from) {
+        try {
             Rect r = new Rect();
             from.getGlobalVisibleRect(r);
             Bundle opts = ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.getWidth(), from.getHeight()).toBundle();
-            la.startShortcut(p[0], p[1], r, opts,
-                    getSystemService(UserManager.class).getUserForSerialNumber(Long.parseLong(p[2])));
+            la.startShortcut(p[0], p[1], r, opts, user);
         } catch (Exception ex) {
             toast("Shortcut unavailable. Dot must be the default home app.");
         }
@@ -705,12 +763,8 @@ public class HomeActivity extends Activity {
 
     private void renderIcons(List<IconPage> pages) {
         for (View v : pageViews) root.removeView(v);
+        pager.cancelAnimations();
         pageViews.clear();
-
-        int curIdx = Math.max(0, Math.min(pager.getCurrentPage(), pages.size() - 1));
-        if (pager.getCurrentPage() >= 0) {
-            pager.setCurrentPageIndex(curIdx);
-        }
 
         int size = dp(52);
         int cellW = (getResources().getDisplayMetrics().widthPixels - dp(24)) / Configs.ICON_COLUMNS;
@@ -756,13 +810,15 @@ public class HomeActivity extends Activity {
                 if (d != null) {
                     iv.setImageDrawable(d);
                 } else {
-                    new Thread(() -> {
+                    int generation = iconGeneration;
+                    iconLoader.execute(() -> {
                         Drawable icon = a.info.getBadgedIcon(0);
                         runOnUiThread(() -> {
+                            if (generation != iconGeneration || !pageViews.contains(pv)) return;
                             iconCache.put(k, icon);
                             iv.setImageDrawable(icon);
                         });
-                    }).start();
+                    });
                 }
                 cell.addView(iv, new LinearLayout.LayoutParams(size, size));
 
@@ -776,10 +832,8 @@ public class HomeActivity extends Activity {
                 cell.addView(tv, -1, -2);
 
                 cell.setOnClickListener(v -> launch(a, v));
-                cell.setOnLongClickListener(v -> {
-                    menu(v, a, ICONS);
-                    return true;
-                });
+                reorder.bind(cell, a.key, () -> menu(cell, a, ICONS),
+                        target -> homeVm.savePageApps(p.id, ReorderDrag.moved(p.appKeys, a.key, target)));
 
                 GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
                 lp.width = cellW;
@@ -788,7 +842,7 @@ public class HomeActivity extends Activity {
             pv.addView(grid, -2, -2);
             if (grid.getChildCount() == 0) {
                 TextView hint = new TextView(this);
-                hint.setText("Swipe up, long-press an app,\nthen \"Icon pages…\"\n\nTap the title to rename or add pages");
+                hint.setText("Swipe up, long-press an app,\nthen \"More → Icon pages…\"\n\nTap the title to rename or add pages");
                 hint.setPadding(dp(16), 0, dp(16), 0);
                 style(hint, 16);
                 hint.setGravity(hg);
@@ -797,7 +851,7 @@ public class HomeActivity extends Activity {
             pageViews.add(pv);
             root.addView(pv, 1 + n, new FrameLayout.LayoutParams(-1, -1));
         }
-        pager.layoutPages(0, width());
+        pager.goTo(pager.getCurrentPage(), width(), false);
     }
 
     private void padPage(View pv) {
@@ -902,6 +956,7 @@ public class HomeActivity extends Activity {
     }
 
     private void renderDrawerState(DrawerUiState state) {
+        noResults.setVisibility(!state.query.trim().isEmpty() && state.apps.isEmpty() ? View.VISIBLE : View.GONE);
         list.setAdapter(new Adapter(state.apps));
     }
 
@@ -934,6 +989,8 @@ public class HomeActivity extends Activity {
         public View getView(int p, View cv, ViewGroup parent) {
             TextView tv = cv instanceof TextView ? (TextView) cv : row("", 22, 10);
             tv.setText(drawerVm.label(items.get(p)));
+            tv.setTypeface(null, p == 0 && !search.getText().toString().trim().isEmpty()
+                    ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             return tv;
         }
 
@@ -959,12 +1016,15 @@ public class HomeActivity extends Activity {
         drawerVm.setVisible(true);
         search.setText("");
         list.setSelection(0);
+        drawer.animate().cancel();
+        drawer.setTranslationY(dp(8));
         drawer.setAlpha(0f);
         drawer.setVisibility(View.VISIBLE);
-        drawer.animate().alpha(1f).setDuration(120).start();
+        drawer.animate().alpha(1f).translationY(0).setDuration(150).start();
         pager.currentView().setVisibility(View.INVISIBLE);
         search.requestFocus();
         search.post(() -> {
+            if (!drawerOpen || !resumed || delayManager.isShowing()) return;
             WindowInsetsController ic = getWindow().getInsetsController();
             if (ic != null) ic.show(WindowInsets.Type.ime());
         });
@@ -979,6 +1039,8 @@ public class HomeActivity extends Activity {
         WindowInsetsController ic = getWindow().getInsetsController();
         if (ic != null) ic.hide(WindowInsets.Type.ime());
         search.setText("");
+        drawer.animate().cancel();
+        drawer.clearFocus();
         drawer.setVisibility(View.GONE);
         pager.currentView().setVisibility(View.VISIBLE);
         unregisterBackCallback(backFromDrawer);
@@ -1020,13 +1082,27 @@ public class HomeActivity extends Activity {
     // ---------------------------------------------------------------- launching & menus
 
     private void launch(InstalledApp a, View from) {
-        if (wellbeingVm.shouldDelayLaunch(a.key)) {
-            WindowInsetsController ic = getWindow().getInsetsController();
-            if (ic != null) ic.hide(WindowInsets.Type.ime());
-            delayManager.start(a, wellbeingVm.getDelaySeconds(), wellbeingVm.isStrictDelay(), drawerVm.label(a));
-        } else {
-            doLaunch(a, from);
+        if (wellbeingVm.shouldDelayLaunch(a.key)) delay(drawerVm.label(a), () -> doLaunch(a, null));
+        else doLaunch(a, from);
+    }
+
+    private void launchPackageAction(String pkg, UserHandle user, Runnable action) {
+        long serial = getSystemService(UserManager.class).getSerialNumberForUser(user);
+        for (String key : wellbeingRepository.getDelayedAppKeys()) {
+            if (key.startsWith(pkg + "/") && key.endsWith("#" + serial)) {
+                InstalledApp app = drawerVm.getByKey(key);
+                delay(app == null ? pkg : drawerVm.label(app), action);
+                return;
+            }
         }
+        action.run();
+    }
+
+    private void delay(String label, Runnable action) {
+        WindowInsetsController ic = getWindow().getInsetsController();
+        if (ic != null) ic.hide(WindowInsets.Type.ime());
+        delayManager.start(wellbeingVm.getDelaySeconds(), wellbeingVm.isStrictDelay(),
+                label, () -> { if (resumed) action.run(); });
     }
 
     private void doLaunch(InstalledApp a, View from) {
@@ -1056,29 +1132,33 @@ public class HomeActivity extends Activity {
         boolean fav = favKeys.contains(a.key);
         boolean delayed = wellbeingVm.shouldDelayLaunch(a.key);
 
-        if (where == HOME && favKeys.indexOf(a.key) > 0) mm.add(0, 1, 0, "Move up");
-        if (where == ICONS && ic.indexOf(a.key) > 0) mm.add(0, 1, 0, "Move left");
+        List<String> order = where == HOME ? favKeys : ic;
+        int position = order.indexOf(a.key);
+        if (where != DRAWER && position >= 0 && order.size() > 1) {
+            Menu move = mm.addSubMenu("Move");
+            if (position > 0) move.add(0, 1, 0, where == HOME ? "Move up" : "Move earlier");
+            if (position + 1 < order.size()) move.add(0, 11, 0, where == HOME ? "Move down" : "Move later");
+        }
         if (where != ICONS) mm.add(0, 2, 0, fav ? "Remove from home" : "Add to home");
-        if (where == ICONS) mm.add(0, 9, 0, "Remove from this page");
-        mm.add(0, 8, 0, "Icon pages…");
-        mm.add(0, 10, 0, "Bottom bar…");
+        if (where == ICONS) mm.add(0, 9, 0, "Remove from page");
         mm.add(0, 3, 0, "Rename");
-        if (where == DRAWER) mm.add(0, 4, 0, "Hide");
         mm.add(0, 5, 0, delayed ? "Remove mindful delay" : "Add mindful delay");
-        mm.add(0, 6, 0, "App info");
-        mm.add(0, 7, 0, "Uninstall");
+        Menu more = mm.addSubMenu("More");
+        more.add(0, 8, 0, "Icon pages…");
+        more.add(0, 10, 0, "Bottom bar…");
+        if (where == DRAWER) more.add(0, 4, 0, "Hide");
+        more.add(0, 6, 0, "App info");
+        more.add(0, 7, 0, "Uninstall");
 
         m.setOnMenuItemClickListener(i -> {
             switch (i.getItemId()) {
                 case 1:
+                case 11:
+                    int next = position + (i.getItemId() == 1 ? -1 : 1);
                     if (where == ICONS && cur != null) {
-                        int idx = ic.indexOf(a.key);
-                        ic.remove(idx);
-                        ic.add(idx - 1, a.key);
-                        homeVm.savePageApps(cur.id, ic);
+                        homeVm.savePageApps(cur.id, ReorderDrag.moved(ic, a.key, ic.get(next)));
                     } else {
-                        int idx = favKeys.indexOf(a.key);
-                        homeVm.reorderFavorite(a.key, Math.max(0, idx - 1));
+                        homeVm.reorderFavorite(a.key, next);
                     }
                     break;
                 case 2:

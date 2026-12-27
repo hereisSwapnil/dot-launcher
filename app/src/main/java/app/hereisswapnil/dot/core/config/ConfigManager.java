@@ -49,8 +49,10 @@ public final class ConfigManager {
         return Collections.unmodifiableList(sections);
     }
 
+    public enum ApplyResult { APPLIED, REJECTED, SAVE_FAILED, EFFECT_FAILED }
+
     /** Parse and apply a JSON config file from disk. */
-    public boolean applyFile(Context context, File file) {
+    public ApplyResult applyFile(Context context, File file) {
         try (BufferedReader r = new BufferedReader(
                 new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             StringBuilder sb = new StringBuilder();
@@ -59,41 +61,50 @@ public final class ConfigManager {
             return apply(context, sb.toString());
         } catch (Exception e) {
             Log.e(TAG, "Failed reading config file: " + file.getAbsolutePath(), e);
-            return false;
+            return ApplyResult.REJECTED;
         }
     }
 
     /** Parse and apply a raw JSON string (may contain // and /* comments). */
-    public boolean apply(Context context, String jsonStr) {
+    public ApplyResult apply(Context context, String jsonStr) {
         try {
             return apply(context, new JSONObject(stripComments(jsonStr)));
         } catch (Exception e) {
             Log.e(TAG, "Invalid config JSON", e);
-            return false;
+            return ApplyResult.REJECTED;
         }
     }
 
-    /** Apply a pre-parsed {@link JSONObject} config across all registered sections. */
-    public boolean apply(Context context, JSONObject root) {
+    /** Serialize imports so an effect always observes the settings from its own transaction. */
+    public synchronized ApplyResult apply(Context context, JSONObject root) {
         try {
-            SharedPreferences prefs = PrefKeys.prefs(context);
-            SharedPreferences.Editor ed = prefs.edit();
-
-            for (ConfigSection section : sections) {
-                try {
-                    section.apply(root, ed, context);
-                } catch (Exception e) {
-                    Log.e(TAG, "Config section '" + section.sectionKey() + "' failed", e);
-                }
-            }
-
-            ed.apply();
-            Log.i(TAG, "Config applied (" + sections.size() + " sections)");
-            return true;
-        } catch (Exception e) {
-            Log.e(TAG, "Config apply failed", e);
-            return false;
+            return apply(context, root, PrefKeys.prefs(context).edit());
+        } catch (IllegalArgumentException e) {
+            Log.e(TAG, "Config rejected", e);
+            return ApplyResult.REJECTED;
         }
+    }
+
+    ApplyResult apply(Context context, JSONObject root, SharedPreferences.Editor ed) {
+        for (ConfigSection section : sections) {
+            try {
+                section.apply(root, ed, context);
+            } catch (Exception e) {
+                throw new IllegalArgumentException("Rejected config section '" + section.sectionKey() + "'", e);
+            }
+        }
+
+        // AdbReceiver runs on a worker thread. Wait for disk before acknowledging the import.
+        if (!ed.commit()) return ApplyResult.SAVE_FAILED;
+        for (ConfigSection section : sections) {
+            try {
+                section.afterCommit(context);
+            } catch (Exception e) {
+                Log.e(TAG, "Config saved but effect failed in '" + section.sectionKey() + "'", e);
+                return ApplyResult.EFFECT_FAILED;
+            }
+        }
+        return ApplyResult.APPLIED;
     }
 
     /** Export the active launcher config by merging all registered sections. */

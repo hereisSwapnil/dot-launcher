@@ -1,5 +1,6 @@
 package app.hereisswapnil.dot.feature.home.presentation;
 
+import android.animation.ValueAnimator;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -20,8 +21,10 @@ public final class HorizontalPagerController {
         default void onDragStarted(MotionEvent ev) {}
     }
 
-    private static final Interpolator EASE    = new DecelerateInterpolator(1.6f);
-    private static final float        FLING_DP = 400f;
+    private static final float FLING_DP = 400f;
+
+    private final Interpolator ease = new DecelerateInterpolator(1.6f);
+    private ValueAnimator settle;
 
     private final View       homeView;
     private final List<View> pageViews;
@@ -29,7 +32,7 @@ public final class HorizontalPagerController {
     private final int        slop;
     private final float      flingPx;
 
-    private float   downX, downY, dragBase, drag;
+    private float   downX, downY, dragBase, offset;
     private boolean dragging;
     private boolean suppressed;
     private VelocityTracker vt;
@@ -61,31 +64,31 @@ public final class HorizontalPagerController {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = x; downY = y; dragging = false;
-                if (vt != null) vt.recycle();
+                releaseTracker();
                 vt = VelocityTracker.obtain();
                 vt.addMovement(ev);
-                float now = homeView.getTranslationX() - (-1 - currentPage) * viewportWidth;
-                if (Math.abs(now) > 1f) {
-                    cancelAnimations();
-                    dragBase = now;
-                    dragging = true;
-                    layoutPages(now, viewportWidth);
-                    return true;
-                }
-                dragBase = 0;
-                return false;
+                // Take over the strip exactly where the previous animation stopped.
+                cancelAnimations();
+                dragBase = offset;
+                dragging = dragBase != 0f;
+                return dragging;
 
             case MotionEvent.ACTION_MOVE: {
-                if (vt != null) vt.addMovement(ev);
+                if (vt == null) return false;
+                vt.addMovement(ev);
                 float dx = x - downX, dy = y - downY;
                 if (!dragging) {
                     if (Math.abs(dx) < slop || Math.abs(dx) < Math.abs(dy) * 1.2f) return false;
                     dragging = true;
-                    downX    = x - Math.signum(dx) * slop;
+                    downX   += Math.signum(dx) * slop;
                     dx       = x - downX;
                     if (listener != null) listener.onDragStarted(ev);
                 }
-                drag = dragBase + dx;
+                // Restore the unscaled distance when interrupting an edge bounce,
+                // otherwise the first MOVE applies resistance a second time.
+                boolean bouncing = (currentPage == -1 && dragBase > 0)
+                        || (currentPage == pageViews.size() - 1 && dragBase < 0);
+                float drag = (bouncing ? 3f * dragBase : dragBase) + dx;
                 boolean atStart = currentPage == -1 && drag > 0;
                 boolean atEnd   = currentPage == pageViews.size() - 1 && drag < 0;
                 if (atStart || atEnd) drag /= 3f;
@@ -95,18 +98,19 @@ public final class HorizontalPagerController {
 
             case MotionEvent.ACTION_CANCEL:
             case MotionEvent.ACTION_UP: {
-                if (!dragging) return false;
-                dragging = false;
+                boolean cancelled = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
                 float vx = 0;
-                if (vt != null) {
+                if (dragging && !cancelled && vt != null) {
                     vt.addMovement(ev);
                     vt.computeCurrentVelocity(1000);
                     vx = vt.getXVelocity();
                 }
-                int target = currentPage;
-                if (drag < -viewportWidth / 3f || vx < -flingPx) target++;
-                else if (drag > viewportWidth / 3f || vx > flingPx) target--;
-                target = Math.max(-1, Math.min(target, pageViews.size() - 1));
+                releaseTracker();
+                if (!dragging) return false;
+                // Only the new gesture counts towards changing pages. A tap during a
+                // settle must not undo the preceding swipe.
+                int target = releaseTarget(currentPage, pageViews.size(), cancelled,
+                        offset, dragBase, viewportWidth, vx, flingPx);
                 goTo(target, viewportWidth, true);
                 return true;
             }
@@ -114,43 +118,53 @@ public final class HorizontalPagerController {
         return dragging;
     }
 
+    static int releaseTarget(int page, int pageCount, boolean cancelled, float offset,
+                             float dragBase, float width, float velocity, float flingThreshold) {
+        if (cancelled) return page;
+        float distance = offset - dragBase;
+        int target = page;
+        if (Math.abs(velocity) > flingThreshold) target += velocity < 0 ? 1 : -1;
+        else if (Math.abs(distance) > width / 3f) target += distance < 0 ? 1 : -1;
+        return Math.max(-1, Math.min(target, pageCount - 1));
+    }
+
+    private void releaseTracker() {
+        if (vt != null) vt.recycle();
+        vt = null;
+    }
+
     public void goTo(int target, float width, boolean animate) {
+        cancelAnimations();
+        releaseTracker();
+        dragging = false;
+        dragBase = 0;
         target = Math.max(-1, Math.min(target, pageViews.size() - 1));
-        int from = currentPage;
+        float start = offset + (target - currentPage) * width;
         currentPage = target;
         if (listener != null) listener.onPageChanged(currentPage);
-        if (!animate) {
-            cancelAnimations();
+        if (!animate || width <= 0 || start == 0f) {
             layoutPages(0, width);
             return;
         }
 
-        float start = drag + (target - from) * width;
-        long  ms    = (long) Math.max(120, Math.min(260, 260 * Math.abs(start) / width));
-        for (int n = -1; n < pageViews.size(); n++) {
-            View  v  = viewAt(n);
-            float s0 = (n - target) * width + start;
-            float s1 = (n - target) * width;
-            if (Math.abs(s0) >= width && Math.abs(s1) >= width) {
-                v.setVisibility(View.INVISIBLE);
-                continue;
-            }
-            v.setVisibility(suppressed ? View.INVISIBLE : View.VISIBLE);
-            v.setTranslationX(s0);
-            v.animate().translationX(s1).setDuration(ms).setInterpolator(EASE).withLayer()
-                    .withEndAction(() -> layoutPages(0, width)).start();
-        }
-        drag = 0;
+        // One animation keeps every page in sync, including off-screen pages.
+        // Cancelling it leaves a single, current offset for the next gesture.
+        layoutPages(start, width);
+        long ms = (long) Math.max(120, Math.min(260, 260 * Math.abs(start) / width));
+        settle = ValueAnimator.ofFloat(start, 0f);
+        settle.setDuration(ms);
+        settle.setInterpolator(ease);
+        settle.addUpdateListener(a -> layoutPages((float) a.getAnimatedValue(), width));
+        settle.start();
     }
 
     public void reset(float width) {
-        dragging = false;
-        drag = 0;
         goTo(-1, width, false);
         if (!suppressed) homeView.setVisibility(View.VISIBLE);
     }
 
     public void layoutPages(float offset, float width) {
+        this.offset = offset;
         for (int n = -1; n < pageViews.size(); n++) {
             View  v  = viewAt(n);
             float tx = (n - currentPage) * width + offset;
@@ -160,8 +174,8 @@ public final class HorizontalPagerController {
     }
 
     public void cancelAnimations() {
-        homeView.animate().cancel();
-        for (View v : pageViews) v.animate().cancel();
+        if (settle != null) settle.cancel();
+        settle = null;
     }
 
     public View currentView() {

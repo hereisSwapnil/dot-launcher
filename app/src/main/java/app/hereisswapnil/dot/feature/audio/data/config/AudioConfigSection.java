@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import app.hereisswapnil.dot.core.config.ConfigSection;
+import app.hereisswapnil.dot.core.config.ConfigValues;
 import app.hereisswapnil.dot.core.config.PresetRegistry;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 import app.hereisswapnil.dot.feature.audio.data.datasource.HeadsetRegistry;
@@ -36,6 +37,7 @@ public final class AudioConfigSection implements ConfigSection {
 
     @Override
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
+        ConfigValues.expect(root, "zap_bluetooth", Boolean.class, JSONArray.class);
         PresetRegistry.Defaults def = presets.defaults();
         Object zapVal = root.has("zap_bluetooth") ? root.opt("zap_bluetooth")
                 : (root.has("zap_devices") ? root.opt("zap_devices") : null);

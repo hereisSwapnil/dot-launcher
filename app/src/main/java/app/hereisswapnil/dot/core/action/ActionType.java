@@ -44,7 +44,7 @@ public enum ActionType {
 
     public static ActionType fromId(String id) {
         if (id == null || id.trim().isEmpty()) return NONE;
-        ActionType t = LOOKUP.get(id.trim().toLowerCase());
+        ActionType t = LOOKUP.get(id.trim().toLowerCase(java.util.Locale.ROOT));
         return t != null ? t : OPEN_APP;
     }
 }

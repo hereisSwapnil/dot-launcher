@@ -52,9 +52,7 @@ public class SearchAppsUseCase {
         for (InstalledApp app : all) {
             if (hiddenKeys != null && hiddenKeys.contains(app.key)) continue;
             String rawLabel = labelProvider != null ? labelProvider.apply(app) : app.label;
-            if (rawLabel == null) continue;
-
-            int score = scoreMatch(q, compactQ, rawLabel.trim().toLowerCase(Locale.ROOT));
+            int score = scoreLabels(q, compactQ, rawLabel, app.label);
             if (score != NO_MATCH) {
                 scored.add(new ScoredApp(app, score));
             }
@@ -65,6 +63,18 @@ public class SearchAppsUseCase {
             results.add(s.app);
         }
         return results;
+    }
+
+    /** Keep one result per app, preferring the visible name when both scores tie. */
+    static int scoreLabels(String q, String compactQ, String visible, String original) {
+        int score = visible == null ? NO_MATCH
+                : scoreMatch(q, compactQ, visible.trim().toLowerCase(Locale.ROOT));
+        if (score == 0 || original == null || original.equals(visible)) return score;
+
+        int alias = scoreMatch(q, compactQ, original.trim().toLowerCase(Locale.ROOT));
+        if (alias == NO_MATCH) return score;
+        // Reserve zero for exact visible matches, even when a renamed app sorts first.
+        return score == NO_MATCH ? alias + 1 : Math.min(score, alias + 1);
     }
 
     /**

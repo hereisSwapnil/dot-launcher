@@ -130,9 +130,9 @@ public class OrderTrackerWidget implements HomeWidget {
         if (icon == null && o.pkg != null) {
             int dot = o.pkg.lastIndexOf('.');
             if (dot >= 0 && dot + 1 < o.pkg.length()) {
-                ring.setLetter(o.pkg.substring(dot + 1, dot + 2).toUpperCase());
+                ring.setLetter(o.pkg.substring(dot + 1, dot + 2).toUpperCase(java.util.Locale.ROOT));
             } else if (!o.pkg.isEmpty()) {
-                ring.setLetter(o.pkg.substring(0, 1).toUpperCase());
+                ring.setLetter(o.pkg.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
             }
         }
         ring.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));

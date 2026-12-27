@@ -13,6 +13,7 @@ import java.util.List;
 import app.hereisswapnil.dot.Configs;
 import app.hereisswapnil.dot.core.config.AppKeyResolver;
 import app.hereisswapnil.dot.core.config.ConfigSection;
+import app.hereisswapnil.dot.core.config.ConfigValues;
 import app.hereisswapnil.dot.feature.home.data.datasource.HomeLocalDataSource;
 import app.hereisswapnil.dot.feature.home.data.datasource.ShortcutDataSource;
 
@@ -26,6 +27,11 @@ public final class FavoritesConfigSection implements ConfigSection {
 
     @Override
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
+        ConfigValues.expect(root, "home", JSONObject.class);
+        ConfigValues.expect(root, "dock", JSONArray.class);
+        ConfigValues.expect(root.optJSONObject("home"), "dock", JSONArray.class);
+        ConfigValues.expect(root, "pages", JSONObject.class, JSONArray.class);
+        ConfigValues.expect(root, "icon_pages", JSONArray.class);
         AppKeyResolver resolver = new AppKeyResolver(ctx);
         parseFavorites(root, ed, resolver);
         parseDock(root, ed, ctx, resolver);
@@ -72,10 +78,10 @@ public final class FavoritesConfigSection implements ConfigSection {
     }
 
     private static void parseFavorites(JSONObject root, SharedPreferences.Editor ed, AppKeyResolver resolver) {
-        JSONArray favs = root.optJSONArray("favorites");
+        JSONArray favs = ConfigValues.strings(root, "favorites");
         if (favs == null) {
             JSONObject home = root.optJSONObject("home");
-            if (home != null) favs = home.optJSONArray("favorites");
+            if (home != null) favs = ConfigValues.strings(home, "favorites");
         }
         if (favs == null) return;
 
@@ -115,6 +121,7 @@ public final class FavoritesConfigSection implements ConfigSection {
                 JSONObject d = (JSONObject) obj;
                 String type = d.optString("type", "app");
                 String pkg  = d.optString("package", "").trim();
+                if (pkg.isEmpty()) throw new IllegalArgumentException("Missing package at dock[" + i + "]");
                 if ("shortcut".equalsIgnoreCase(type)) {
                     String entry = resolveShortcutEntry(ctx, pkg, d.optString("shortcut_id", "").trim());
                     if (entry != null) entries.add(entry);
@@ -122,6 +129,8 @@ public final class FavoritesConfigSection implements ConfigSection {
                     String k = resolver.resolveAppKey(pkg);
                     if (k != null) entries.add(k);
                 }
+            } else {
+                throw new IllegalArgumentException("Invalid dock entry at index " + i);
             }
         }
         if (entries.size() > Configs.MAX_DOCK) entries = entries.subList(0, Configs.MAX_DOCK);
@@ -143,14 +152,15 @@ public final class FavoritesConfigSection implements ConfigSection {
         List<String> pageIds = new ArrayList<>();
         for (int i = 0; i < pagesArray.length(); i++) {
             JSONObject p = pagesArray.optJSONObject(i);
-            if (p == null) continue;
+            if (p == null) throw new IllegalArgumentException("Invalid page at index " + i);
             String pid = p.optString("id", "").trim();
             if (pid.isEmpty()) pid = (i == 0) ? "0" : Long.toString(System.currentTimeMillis() + i, 36);
             String name = p.optString("name", p.optString("title", "Page")).trim();
+            if (pageIds.contains(pid) || pid.contains("\n")) throw new IllegalArgumentException("Invalid or duplicate page id");
             pageIds.add(pid);
             ed.putString("pagename:" + pid, name);
 
-            JSONArray apps = p.optJSONArray("apps");
+            JSONArray apps = ConfigValues.strings(p, "apps");
             List<String> pageKeys = new ArrayList<>();
             if (apps != null) {
                 for (int j = 0; j < apps.length(); j++) {

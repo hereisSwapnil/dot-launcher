@@ -4,11 +4,13 @@ import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.util.Log;
+import java.io.IOException;
+import java.util.Locale;
 
 import org.json.JSONObject;
 
 import app.hereisswapnil.dot.core.config.ConfigSection;
+import app.hereisswapnil.dot.core.config.ConfigValues;
 import app.hereisswapnil.dot.core.config.PresetRegistry;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 
@@ -16,8 +18,6 @@ import app.hereisswapnil.dot.core.preferences.PrefKeys;
  * Settings feature's slice of the launcher config, driven by {@link PresetRegistry}.
  */
 public final class AppearanceConfigSection implements ConfigSection {
-
-    private static final String TAG = "DotConfig";
 
     private static final String KEY_THEME                 = "theme";
     private static final String KEY_FONT                  = "font";
@@ -46,12 +46,16 @@ public final class AppearanceConfigSection implements ConfigSection {
 
     @Override
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
+        ConfigValues.expect(root, "appearance", JSONObject.class);
+        ConfigValues.expect(root, "wallpaper", Boolean.class);
+        ConfigValues.expect(root, "match_system_wallpaper", Boolean.class);
         JSONObject appearance = root.optJSONObject("appearance");
-        int themeColor = parseTheme(root, appearance, ed);
+        ConfigValues.expect(appearance, "match_system_wallpaper", Boolean.class);
+        parseTheme(root, appearance, ed);
         parseTypography(root, appearance, ed);
         parseIconStyling(root, appearance, ed);
         parseClockAndDate(root, ed);
-        parseWallpaper(root, appearance, ed, ctx, themeColor);
+        parseWallpaper(root, appearance, ed);
     }
 
     @Override
@@ -109,9 +113,16 @@ public final class AppearanceConfigSection implements ConfigSection {
         return out;
     }
 
-    private int parseTheme(JSONObject root, JSONObject app, SharedPreferences.Editor ed) {
-        PresetRegistry.Defaults def = presets.defaults();
-        int themeColor = presets.getTheme(def.themeIndex).bgColor;
+    private static String color(String value) {
+        if (!value.trim().matches("#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")) {
+            throw new IllegalArgumentException("Invalid color");
+        }
+        return value.trim();
+    }
+
+    private void parseTheme(JSONObject root, JSONObject app, SharedPreferences.Editor ed) {
+        ConfigValues.expect(root, "theme", String.class, Number.class);
+        ConfigValues.expect(app, "theme", String.class, Number.class);
         int maxIdx = presets.getThemes().size() - 1;
         Object themeVal = root.has("theme") ? root.opt("theme")
                 : (app != null ? app.opt("theme") : null);
@@ -120,30 +131,27 @@ public final class AppearanceConfigSection implements ConfigSection {
             int idx = Math.max(0, Math.min(maxIdx, ((Number) themeVal).intValue()));
             ed.putInt(KEY_THEME, idx);
             ed.putBoolean(KEY_CUSTOM_COLORS_ENABLED, false);
-            themeColor = presets.getTheme(idx).bgColor;
         } else if (themeVal instanceof String) {
             String s = ((String) themeVal).trim();
             if (s.startsWith("#")) {
                 ed.putBoolean(KEY_CUSTOM_COLORS_ENABLED, true);
-                ed.putString(KEY_CUSTOM_BG_HEX, s);
-                themeColor = PresetRegistry.parseColor(s, themeColor);
+                ed.putString(KEY_CUSTOM_BG_HEX, color(s));
             } else {
-                int idx = presets.findThemeIndex(s, def.themeIndex);
+                int idx = presets.findThemeIndex(s, -1);
+                if (idx < 0) throw new IllegalArgumentException("Unknown theme");
                 ed.putInt(KEY_THEME, idx);
                 ed.putBoolean(KEY_CUSTOM_COLORS_ENABLED, false);
-                themeColor = presets.getTheme(idx).bgColor;
             }
         }
 
         if (root.has("background")) {
             String bg = root.optString("background");
             ed.putBoolean(KEY_CUSTOM_COLORS_ENABLED, true);
-            ed.putString(KEY_CUSTOM_BG_HEX, bg);
-            themeColor = PresetRegistry.parseColor(bg, themeColor);
+            ed.putString(KEY_CUSTOM_BG_HEX, color(bg));
         }
         if (root.has("foreground")) {
             ed.putBoolean(KEY_CUSTOM_COLORS_ENABLED, true);
-            ed.putString(KEY_CUSTOM_FG_HEX, root.optString("foreground"));
+            ed.putString(KEY_CUSTOM_FG_HEX, color(root.optString("foreground")));
         }
 
         JSONObject cc = app != null ? app.optJSONObject("custom_colors") : null;
@@ -151,14 +159,12 @@ public final class AppearanceConfigSection implements ConfigSection {
             ed.putBoolean(KEY_CUSTOM_COLORS_ENABLED, true);
             if (cc.has("background_hex")) {
                 String bg = cc.optString("background_hex");
-                ed.putString(KEY_CUSTOM_BG_HEX, bg);
-                themeColor = PresetRegistry.parseColor(bg, themeColor);
+                ed.putString(KEY_CUSTOM_BG_HEX, color(bg));
             }
             if (cc.has("foreground_hex")) {
-                ed.putString(KEY_CUSTOM_FG_HEX, cc.optString("foreground_hex"));
+                ed.putString(KEY_CUSTOM_FG_HEX, color(cc.optString("foreground_hex")));
             }
         }
-        return themeColor;
     }
 
     private void parseTypography(JSONObject root, JSONObject app, SharedPreferences.Editor ed) {
@@ -218,7 +224,7 @@ public final class AppearanceConfigSection implements ConfigSection {
         if (clk instanceof Boolean) {
             ed.putBoolean(KEY_SHOW_CLOCK, (Boolean) clk);
         } else if (clk instanceof String) {
-            String s = ((String) clk).trim().toLowerCase();
+            String s = ((String) clk).trim().toLowerCase(Locale.ROOT);
             boolean show = !s.equals("off") && !s.equals("hidden") && !s.equals("none");
             ed.putBoolean(KEY_SHOW_CLOCK, show);
             if (show) {
@@ -233,7 +239,7 @@ public final class AppearanceConfigSection implements ConfigSection {
         if (dt instanceof Boolean) {
             ed.putBoolean(KEY_SHOW_DATE, (Boolean) dt);
         } else if (dt instanceof String) {
-            String s = ((String) dt).trim().toLowerCase();
+            String s = ((String) dt).trim().toLowerCase(Locale.ROOT);
             boolean show = !s.equals("off") && !s.equals("hidden") && !s.equals("none");
             ed.putBoolean(KEY_SHOW_DATE, show);
             if (show) ed.putString(KEY_DATE_FORMAT, presets.resolveDateFormat(s));
@@ -242,9 +248,7 @@ public final class AppearanceConfigSection implements ConfigSection {
 
     private void parseWallpaper(JSONObject root,
                                 JSONObject app,
-                                SharedPreferences.Editor ed,
-                                Context ctx,
-                                int themeColor) {
+                                SharedPreferences.Editor ed) {
         PresetRegistry.Defaults def = presets.defaults();
         if (root.has("wallpaper")) {
             ed.putBoolean(KEY_WALLPAPER, root.optBoolean("wallpaper", def.wallpaper));
@@ -255,19 +259,26 @@ public final class AppearanceConfigSection implements ConfigSection {
         boolean matchWall = root.optBoolean("match_system_wallpaper", false)
                 || (app != null && app.optBoolean("match_system_wallpaper", false));
         ed.putBoolean(KEY_MATCH_WALLPAPER, matchWall);
+    }
 
-        if (matchWall) {
-            final int colorToSet = themeColor;
-            new Thread(() -> {
-                try {
-                    Bitmap b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
-                    b.eraseColor(colorToSet);
-                    WallpaperManager.getInstance(ctx).setBitmap(b, null, true,
-                            WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
-                } catch (Exception e) {
-                    Log.w(TAG, "Wallpaper update failed", e);
-                }
-            }).start();
+    @Override
+    public void afterCommit(Context ctx) throws IOException {
+        SharedPreferences prefs = PrefKeys.prefs(ctx);
+        if (!prefs.getBoolean(KEY_MATCH_WALLPAPER, false)) return;
+
+        int theme = prefs.getInt(KEY_THEME, presets.defaults().themeIndex);
+        int color = presets.getTheme(theme).bgColor;
+        if (prefs.getBoolean(KEY_CUSTOM_COLORS_ENABLED, false)) {
+            color = PresetRegistry.parseColor(prefs.getString(KEY_CUSTOM_BG_HEX, ""), color);
+        }
+        Bitmap bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(color);
+        try {
+            int id = WallpaperManager.getInstance(ctx).setBitmap(bitmap, null, true,
+                    WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
+            if (id == 0) throw new IOException("Wallpaper update rejected");
+        } finally {
+            bitmap.recycle();
         }
     }
 }

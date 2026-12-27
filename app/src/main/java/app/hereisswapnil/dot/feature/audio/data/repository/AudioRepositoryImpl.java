@@ -126,7 +126,7 @@ public final class AudioRepositoryImpl implements AudioRepository {
         List<String> targets = new ArrayList<>();
         if (!targetsStr.isEmpty()) {
             for (String t : targetsStr.split(",")) {
-                if (!t.trim().isEmpty()) targets.add(t.trim().toLowerCase());
+                if (!t.trim().isEmpty()) targets.add(t.trim().toLowerCase(java.util.Locale.ROOT));
             }
         }
         if (targets.isEmpty()) return ZapResult.NO_TARGETS_CONFIGURED;
@@ -137,7 +137,7 @@ public final class AudioRepositoryImpl implements AudioRepository {
             String addr = d.getAddress();
             boolean match = false;
             for (String t : targets) {
-                if (addr.equalsIgnoreCase(t) || name.toLowerCase().contains(t)) {
+                if (addr.equalsIgnoreCase(t) || name.toLowerCase(java.util.Locale.ROOT).contains(t)) {
                     match = true;
                     break;
                 }

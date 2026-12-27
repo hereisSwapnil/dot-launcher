@@ -13,6 +13,7 @@ import java.util.Set;
 
 import app.hereisswapnil.dot.core.config.AppKeyResolver;
 import app.hereisswapnil.dot.core.config.ConfigSection;
+import app.hereisswapnil.dot.core.config.ConfigValues;
 import app.hereisswapnil.dot.core.model.InstalledApp;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 
@@ -33,10 +34,13 @@ public final class DrawerConfigSection implements ConfigSection {
     public void apply(JSONObject root, SharedPreferences.Editor ed, Context ctx) {
         AppKeyResolver resolver = null;
 
-        JSONArray hidden = root.optJSONArray("hidden_apps");
+        ConfigValues.expect(root, "app_drawer", JSONObject.class);
+        ConfigValues.expect(root, "custom_labels", JSONObject.class);
+        ConfigValues.expect(root.optJSONObject("app_drawer"), "custom_labels", JSONObject.class);
+        JSONArray hidden = ConfigValues.strings(root, "hidden_apps");
         if (hidden == null) {
             JSONObject dr = root.optJSONObject("app_drawer");
-            if (dr != null) hidden = dr.optJSONArray("hidden_apps");
+            if (dr != null) hidden = ConfigValues.strings(dr, "hidden_apps");
         }
         if (hidden != null) {
             resolver = new AppKeyResolver(ctx);
@@ -63,6 +67,7 @@ public final class DrawerConfigSection implements ConfigSection {
             }
             for (Iterator<String> it = labels.keys(); it.hasNext(); ) {
                 String pkgOrKey = it.next();
+                ConfigValues.expect(labels, pkgOrKey, String.class);
                 String customLabel = labels.optString(pkgOrKey, "").trim();
                 String k = resolver.resolveAppKey(pkgOrKey);
                 if (k != null && !customLabel.isEmpty()) {

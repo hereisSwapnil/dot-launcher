@@ -53,7 +53,7 @@ public final class AppKeyResolver {
         if (id.contains("#")) {
             String[] parts = id.split("#", 2);
             String targetPkg = parts[0].trim();
-            String qualifier = parts[1].toLowerCase().trim();
+            String qualifier = parts[1].toLowerCase(java.util.Locale.ROOT).trim();
 
             for (InstalledApp a : apps) {
                 if (a.pkg.equalsIgnoreCase(targetPkg) || a.cn.flattenToString().equalsIgnoreCase(targetPkg)) {
