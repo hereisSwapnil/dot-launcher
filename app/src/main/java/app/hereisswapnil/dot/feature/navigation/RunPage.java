@@ -12,6 +12,7 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.hardware.GeomagneticField;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -21,7 +22,10 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
+
+import app.hereisswapnil.dot.R;
 import android.widget.TextView;
 
 import org.maplibre.android.MapLibre;
@@ -51,6 +55,7 @@ import static org.maplibre.android.style.layers.PropertyFactory.*;
 public final class RunPage extends LinearLayout {
     public static final int LOCATION_REQUEST = 27;
 
+    private static final double FOLLOW_ZOOM = 18.3;
     private static final int MUTED = 0xffadadad;
     private static final LatLng DEMO_START = new LatLng(40.77365, -73.97182);
     private static final LatLng DEMO_END = new LatLng(40.77663, -73.96687);
@@ -61,7 +66,9 @@ public final class RunPage extends LinearLayout {
 
     private final Activity host;
     private final FrameLayout mapFrame;
-    private final TextView caption, instruction, detail, primary, secondary, mapNotice, recenter;
+    private final TextView caption, instruction, detail, demoButton, mapNotice;
+    private final ImageButton recenter, routeAction, endAction;
+    private final RunHeading headingSensor;
     private final LocationManager locationManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService router = Executors.newSingleThreadExecutor();
@@ -71,6 +78,9 @@ public final class RunPage extends LinearLayout {
     private MapView mapView;
     private MapLibreMap map;
     private GeoJsonSource routeSource, positionSource, destinationSource;
+    private SymbolLayer headingArrow;
+    private CircleLayer positionDot;
+    private float magneticHeading = Float.NaN, declination, demoHeading = Float.NaN;
     private boolean active, locate, tracking, loading, demo, following, destroyed;
     private String error;
     private LatLng position, destination;
@@ -84,6 +94,10 @@ public final class RunPage extends LinearLayout {
         super(host);
         this.host = host;
         locationManager = host.getSystemService(LocationManager.class);
+        headingSensor = new RunHeading(host, bearing -> {
+            magneticHeading = bearing;
+            updateHeading();
+        });
         setOrientation(VERTICAL);
         setBackgroundColor(Color.BLACK);
 
@@ -109,16 +123,14 @@ public final class RunPage extends LinearLayout {
         mapNotice.setBackground(pill(0xff151515, 0xff343434, 14));
         mapNotice.setPadding(dp(14), dp(10), dp(14), dp(10));
         mapFrame.addView(mapNotice, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        recenter = text("Center map", 13, Color.WHITE);
-        recenter.setBackground(pill(Color.BLACK, 0xff5a5a5a, 14));
-        recenter.setPadding(dp(12), 0, dp(12), 0);
-        recenter.setOnClickListener(v -> {
-            following = true;
-            centerPosition(true);
-        });
-        FrameLayout.LayoutParams centerParams = new FrameLayout.LayoutParams(-2, dp(44), Gravity.TOP | Gravity.END);
-        centerParams.setMargins(dp(10), dp(10), dp(10), 0);
-        mapFrame.addView(recenter, centerParams);
+        LinearLayout controls = new LinearLayout(host);
+        controls.setOrientation(VERTICAL);
+        recenter = mapButton(controls);
+        routeAction = mapButton(controls);
+        endAction = mapButton(controls);
+        FrameLayout.LayoutParams controlParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        controlParams.setMargins(dp(10), dp(10), dp(10), 0);
+        mapFrame.addView(controls, controlParams);
 
         caption = text("", 11, MUTED);
         caption.setLetterSpacing(.12f);
@@ -130,14 +142,8 @@ public final class RunPage extends LinearLayout {
         addRow(instruction, 4);
         addRow(detail, 4);
 
-        LinearLayout actions = new LinearLayout(host);
-        primary = action(true);
-        secondary = action(false);
-        actions.addView(primary, new LayoutParams(0, -2, 1f));
-        LayoutParams secondaryParams = new LayoutParams(0, -2, 1f);
-        secondaryParams.leftMargin = dp(8);
-        actions.addView(secondary, secondaryParams);
-        addRow(actions, 14);
+        demoButton = action(false);
+        addRow(demoButton, 10);
         refresh();
     }
 
@@ -212,9 +218,12 @@ public final class RunPage extends LinearLayout {
         mapView.getMapAsync(ready -> {
             map = ready;
             map.getUiSettings().setTiltGesturesEnabled(false);
-            map.getUiSettings().setRotateGesturesEnabled(false);
+            map.getUiSettings().setRotateGesturesEnabled(true);
             map.addOnCameraMoveStartedListener(reason -> {
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) following = false;
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                    following = false;
+                    recenter.setSelected(false);
+                }
             });
             map.addOnMapClickListener(point -> {
                 if (!locate || tracking || loading || demo) return false;
@@ -233,6 +242,8 @@ public final class RunPage extends LinearLayout {
         if (map == null) return;
         routeSource = null;
         positionSource = null;
+        headingArrow = null;
+        positionDot = null;
         destinationSource = null;
         mapNotice.setText("Loading map…");
         mapNotice.setOnClickListener(null);
@@ -246,11 +257,19 @@ public final class RunPage extends LinearLayout {
             addLine(style, "dot-route-line", Color.WHITE, 5);
             style.addLayer(new CircleLayer("dot-pin", DESTINATION).withProperties(
                     circleRadius(7f), circleColor(Color.BLACK), circleStrokeColor(Color.WHITE), circleStrokeWidth(3f)));
-            style.addLayer(new CircleLayer("dot-gps", POSITION).withProperties(
-                    circleRadius(6f), circleColor(Color.WHITE), circleStrokeColor(Color.BLACK), circleStrokeWidth(2f)));
+            positionDot = new CircleLayer("dot-gps", POSITION).withProperties(
+                    circleRadius(6f), circleColor(Color.WHITE), circleStrokeColor(Color.BLACK), circleStrokeWidth(2f));
+            style.addLayer(positionDot);
+            style.addImage("dot-heading-icon", host.getDrawable(R.drawable.run_heading));
+            headingArrow = new SymbolLayer("dot-heading", POSITION).withProperties(
+                    iconImage("dot-heading-icon"), iconAllowOverlap(true), iconIgnorePlacement(true),
+                    iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), visibility(Property.NONE));
+            style.addLayer(headingArrow);
+            updateHeading();
             mapNotice.setVisibility(GONE);
             drawSources();
-            if (route != null) fitRoute();
+            if (following) centerPosition();
+            else if (route != null) fitRoute();
         });
     }
 
@@ -327,6 +346,7 @@ public final class RunPage extends LinearLayout {
         Location recent = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
         if (recent != null && fixAgeMillis(recent) <= 15_000) onFix(recent);
         locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 1, locationListener);
+        headingSensor.start();
     }
 
     private static long fixAgeMillis(Location location) {
@@ -335,23 +355,27 @@ public final class RunPage extends LinearLayout {
 
     private void stopLocation() {
         locationManager.removeUpdates(locationListener);
+        headingSensor.stop();
+        magneticHeading = Float.NaN;
     }
 
     private void onFix(Location next) {
         if (!active || demo || !locate || !next.hasAccuracy() || next.getAccuracy() > 50) return;
         boolean firstFix = position == null;
         fix = next;
+        declination = new GeomagneticField((float) next.getLatitude(), (float) next.getLongitude(),
+                (float) next.getAltitude(), System.currentTimeMillis()).getDeclination();
         position = new LatLng(next.getLatitude(), next.getLongitude());
         if (positionSource != null) updatePoint(positionSource, position);
-        if (following) centerPosition(firstFix);
+        updateHeading();
+        if (following) centerPosition();
         if (firstFix) error = null;
         refresh();
     }
 
-    private void centerPosition(boolean zoomIn) {
+    private void centerPosition() {
         if (map == null || position == null) return;
-        double zoom = zoomIn ? Math.max(16.5, map.getCameraPosition().zoom) : map.getCameraPosition().zoom;
-        map.animateCamera(CameraUpdateFactory.newLatLngZoom(position, zoom), 300);
+        map.animateCamera(CameraUpdateFactory.newLatLngZoom(position, FOLLOW_ZOOM), demo ? 180 : 300);
     }
 
     private void fitRoute() {
@@ -408,9 +432,9 @@ public final class RunPage extends LinearLayout {
                 loading = false;
                 route = result;
                 tracking = true;
-                following = false;
+                following = true;
                 drawSources();
-                fitRoute();
+                centerPosition();
                 refresh();
                 if (demo && active) {
                     demoFrame = SystemClock.elapsedRealtime();
@@ -426,8 +450,16 @@ public final class RunPage extends LinearLayout {
         demoProgress = Math.min(route.length(), demoProgress + (now - demoFrame) * .014);
         demoFrame = now;
         position = route.pointAt(demoProgress);
+        if (demoProgress < route.length()) {
+            LatLng ahead = route.pointAt(demoProgress + 5);
+            float[] direction = new float[2];
+            Location.distanceBetween(position.getLatitude(), position.getLongitude(),
+                    ahead.getLatitude(), ahead.getLongitude(), direction);
+            demoHeading = direction[1];
+        }
+        updateHeading();
         if (positionSource != null) updatePoint(positionSource, position);
-        if (following) centerPosition(false);
+        if (following) centerPosition();
         refresh();
         if (demoProgress < route.length()) handler.postDelayed(demoTick, 240);
     }
@@ -444,6 +476,7 @@ public final class RunPage extends LinearLayout {
         handler.removeCallbacks(demoTick);
         demo = locate = loading = tracking = following = false;
         demoProgress = 0;
+        demoHeading = Float.NaN;
         fix = null;
         route = null;
         position = destination = null;
@@ -452,29 +485,62 @@ public final class RunPage extends LinearLayout {
         refresh();
     }
 
+    private void updateHeading() {
+        if (headingArrow == null || positionDot == null) return;
+        float bearing = demo ? demoHeading : magneticHeading + declination;
+        if (!demo && Float.isNaN(bearing) && fix != null && fix.hasBearing()
+                && fix.hasSpeed() && fix.getSpeed() >= 1) bearing = fix.getBearing();
+        boolean directional = !Float.isNaN(bearing);
+        positionDot.setProperties(visibility(directional ? Property.NONE : Property.VISIBLE));
+        if (directional) {
+            headingArrow.setProperties(iconRotate((bearing + 360) % 360), visibility(Property.VISIBLE));
+        } else {
+            headingArrow.setProperties(visibility(Property.NONE));
+        }
+    }
+
     private void refresh() {
         caption.setText(demo ? "DEMO · CENTRAL PARK" : "WALKING ROUTE");
-        recenter.setVisibility(position == null ? GONE : VISIBLE);
+        control(recenter, R.drawable.run_locate, position == null ? "Use my location" : "Follow my location", () -> {
+            if (position == null) {
+                useLocation();
+            } else {
+                following = true;
+                recenter.setSelected(true);
+                centerPosition();
+            }
+        });
+        recenter.setVisibility(loading && !demo ? GONE : VISIBLE);
+        recenter.setSelected(following && position != null);
+        control(endAction, loading || !tracking ? R.drawable.run_cancel : R.drawable.run_stop,
+                loading ? "Cancel route request" : tracking ? demo ? "End demo" : "End route" : "Cancel destination",
+                this::resetRoute);
+        endAction.setVisibility(loading || locate || demo ? VISIBLE : GONE);
+        routeAction.setVisibility(GONE);
+        bind(demoButton, !locate && (!demo || error != null) ? demo ? "Retry demo" : "Try demo" : null, this::showDemo);
         if (loading) {
             setText(instruction, "Finding a walking route…");
             detail.setText("");
-            buttons(null, null, "Cancel", this::resetRoute);
         } else if (error != null) {
             setText(instruction, error);
             detail.setText("");
-            if (demo) buttons("Retry demo", this::showDemo, "Close", this::resetRoute);
-            else if (destination != null) buttons("Retry route", this::startRoute, "Close", this::resetRoute);
-            else buttons("Try location", this::useLocation, "Try demo", this::showDemo);
+            if (!demo && destination != null) {
+                control(routeAction, R.drawable.run_replan, "Retry route", this::startRoute);
+            }
         } else if (route != null) {
+            control(routeAction, R.drawable.run_overview, "Route overview", () -> {
+                following = false;
+                recenter.setSelected(false);
+                fitRoute();
+            });
             showGuidance();
         } else if (locate) {
             setText(instruction, position == null ? "Finding your location…" : "Pick a destination on the map");
             detail.setText(destination == null ? "" : "Destination pinned");
-            buttons(destination == null ? null : "Start route", this::startRoute, "Cancel", this::resetRoute);
+            if (destination != null) control(routeAction, R.drawable.run_start, "Start route", this::startRoute);
         } else {
             setText(instruction, "Choose a route");
-            detail.setText("Use your location and tap a destination on the map.");
-            buttons("Use my location", this::useLocation, "Try demo", this::showDemo);
+            detail.setText("Tap the location icon, then pick a destination.");
         }
     }
 
@@ -484,7 +550,7 @@ public final class RunPage extends LinearLayout {
         if (progress.offRoute() > Math.max(35, fix == null ? 35 : fix.getAccuracy() * 1.5)) {
             setText(instruction, "You’re off the route");
             detail.setText("Replan from your current location.");
-            buttons("Replan", this::startRoute, "End route", this::resetRoute);
+            control(routeAction, R.drawable.run_replan, "Replan route", this::startRoute);
             return;
         }
         if (remaining <= 12 && progress.offRoute() < 20) {
@@ -500,10 +566,6 @@ public final class RunPage extends LinearLayout {
             int minutes = Math.max(1, (int) Math.ceil(route.minutes * remaining / route.length()));
             setText(detail, formatDistance(remaining) + " left   ·   " + minutes + " min");
         }
-        buttons("Route overview", () -> {
-            following = false;
-            fitRoute();
-        }, demo ? "End demo" : "End route", this::resetRoute);
     }
 
     private static String formatDistance(double meters) {
@@ -511,9 +573,30 @@ public final class RunPage extends LinearLayout {
         return String.format(java.util.Locale.getDefault(), "%.1f km", meters / 1000);
     }
 
-    private void buttons(String first, Runnable onFirst, String second, Runnable onSecond) {
-        bind(primary, first, onFirst);
-        bind(secondary, second, onSecond);
+    private ImageButton mapButton(LinearLayout controls) {
+        ImageButton button = new ImageButton(host);
+        button.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        GradientDrawable background = pill(0xff111111, 0xff686868, 16);
+        GradientDrawable selected = pill(0xff343434, Color.WHITE, 16);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[] {android.R.attr.state_selected}, selected);
+        states.addState(new int[0], background);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x66888888), states, null));
+        LayoutParams params = new LayoutParams(dp(48), dp(48));
+        params.bottomMargin = dp(8);
+        controls.addView(button, params);
+        return button;
+    }
+
+    private static void control(ImageButton button, int icon, String label, Runnable action) {
+        if (!label.contentEquals(button.getContentDescription() == null ? "" : button.getContentDescription())) {
+            button.setImageResource(icon);
+            button.setContentDescription(label);
+            button.setTooltipText(label);
+            button.setOnClickListener(v -> action.run());
+        }
+        button.setVisibility(VISIBLE);
     }
 
     private static void bind(TextView button, String label, Runnable action) {
