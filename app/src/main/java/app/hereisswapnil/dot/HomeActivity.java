@@ -79,6 +79,7 @@ import app.hereisswapnil.dot.feature.gestures.presentation.CanvasGestureDetector
 import app.hereisswapnil.dot.feature.gestures.presentation.GestureDispatcher;
 import app.hereisswapnil.dot.feature.gestures.presentation.GestureViewModel;
 import app.hereisswapnil.dot.feature.home.data.datasource.ShortcutDataSource;
+import app.hereisswapnil.dot.feature.home.data.datasource.HomeLocalDataSource;
 import app.hereisswapnil.dot.feature.home.domain.model.HomeFavorite;
 import app.hereisswapnil.dot.feature.home.domain.model.IconPage;
 import app.hereisswapnil.dot.feature.home.presentation.HomeUiState;
@@ -106,8 +107,6 @@ public class HomeActivity extends Activity {
     private static final int DRAWER = 0, HOME = 1, ICONS = 2;
     private static final int REQ_BT = 7, REQ_ROLE_HOME = 8;
     private static final String KEY_SETUP_DISMISSED = "setupSheetDismissed";
-    private static final String GOOGLE_SEARCH_SHORTCUT =
-            "com.google.android.googlequicksearchbox\ttext_static_shortcut\t";
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private LauncherApps la;
@@ -749,17 +748,12 @@ public class HomeActivity extends Activity {
     }
 
     private void dockLongPress(View anchor, String entry, int index) {
-        if (entry.startsWith(GOOGLE_SEARCH_SHORTCUT)) {
-            openGoogleQrScanner();
+        String action = new HomeLocalDataSource(this).loadDockLongPressActions().get(entry);
+        if (action != null && !"none".equalsIgnoreCase(action)) {
+            gestureVm.onAction(action);
             return;
         }
         dockMenu(anchor, entry, index);
-    }
-
-    private void openGoogleQrScanner() {
-        Intent scanner = new Intent("com.google.android.gms.mlkit_barcode_ui.SCAN_QR_CODE")
-                .setPackage("com.google.android.gms");
-        safeStart(scanner);
     }
 
     private static Drawable glyph(Drawable d) {

@@ -18,6 +18,7 @@ public enum ActionType {
     SETTINGS("settings"),
     FLASHLIGHT("flashlight"),
     CAMERA("camera"),
+    QR_SCANNER("qr_scanner"),
     OPEN_APP("app");
 
     public final String id;

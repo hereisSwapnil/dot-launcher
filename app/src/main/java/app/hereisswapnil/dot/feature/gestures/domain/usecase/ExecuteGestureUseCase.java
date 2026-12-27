@@ -40,4 +40,9 @@ public final class ExecuteGestureUseCase {
         String actionId = repository.getActionId(gesture);
         executor.execute(actionId, host);
     }
+
+    public void executeAction(String actionId) {
+        if (actionId == null || actionId.trim().isEmpty()) return;
+        executor.execute(actionId, host);
+    }
 }

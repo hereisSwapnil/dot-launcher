@@ -5,7 +5,12 @@ import android.content.SharedPreferences;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import org.json.JSONObject;
+import org.json.JSONArray;
 
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 
@@ -16,6 +21,7 @@ public final class HomeLocalDataSource {
 
     public static final String KEY_FAVORITES = "favs";
     public static final String KEY_DOCK      = "dock";
+    public static final String KEY_DOCK_LONG_PRESS = "dock_long_press";
     public static final String KEY_PAGES     = "pages";
 
     private final SharedPreferences prefs;
@@ -85,6 +91,40 @@ public final class HomeLocalDataSource {
 
     public void saveDockKeys(List<String> entries) {
         saveKeyList(KEY_DOCK, entries);
+    }
+
+    public Map<String, String> loadDockLongPressActions() {
+        Map<String, String> actions = new HashMap<>();
+        try {
+            JSONObject object = new JSONObject(prefs.getString(KEY_DOCK_LONG_PRESS, "{}"));
+            JSONArray entries = object.names();
+            if (entries == null) return actions;
+            for (int i = 0; i < entries.length(); i++) {
+                String entry = entries.optString(i, "");
+                String action = object.optString(entry, "").trim();
+                if (!entry.isEmpty() && !action.isEmpty()) actions.put(entry, action);
+            }
+        } catch (Exception ignored) {
+            // Invalid persisted mappings are treated as no custom actions.
+        }
+        return actions;
+    }
+
+    public void saveDockLongPressActions(Map<String, String> actions) {
+        JSONObject object = new JSONObject();
+        if (actions != null) {
+            for (Map.Entry<String, String> action : actions.entrySet()) {
+                if (action.getKey() != null && !action.getKey().isEmpty()
+                        && action.getValue() != null && !action.getValue().trim().isEmpty()) {
+                    try {
+                        object.put(action.getKey(), action.getValue().trim());
+                    } catch (Exception ignored) {
+                        // Skip malformed mappings rather than blocking config application.
+                    }
+                }
+            }
+        }
+        prefs.edit().putString(KEY_DOCK_LONG_PRESS, object.toString()).apply();
     }
 
     // ── Icon pages ────────────────────────────────────────────────────

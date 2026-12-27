@@ -30,6 +30,10 @@ public final class GestureViewModel {
         executeGesture.execute(gesture);
     }
 
+    public void onAction(String actionId) {
+        executeGesture.executeAction(actionId);
+    }
+
     /** Update the host callbacks (e.g. after Activity recreation). */
     public void updateHost(ActionExecutor.HostCallbacks host) {
         this.executeGesture = new ExecuteGestureUseCase(repository, executor, host);

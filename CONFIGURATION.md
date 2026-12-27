@@ -42,6 +42,7 @@ The [example](config.example.json) shows a complete setup. This excerpt illustra
 
 - The order of `favorites` and each page’s `apps` determines the layout. Supplying a list replaces that list. Export after dragging items if you want to keep the new order in your next config.
 - Search matches both “Chat” and “WhatsApp”. An exact visible name ranks ahead of an exact match on the original name. Hidden apps remain excluded.
+- `dock_long_press` optionally maps an exact exported dock entry to an action such as `qr_scanner`, `settings`, `app_drawer`, or an installed package name. Unmapped entries keep their normal edit menu, and dragging still rearranges the dock.
 - Use the identifiers from your export to distinguish personal and work apps. Unavailable apps can be skipped during import.
 - `delay_seconds` accepts a nonnegative integer. Strict mode disables tap and Back cancellation in the countdown. Leaving Dot cancels the pending launch. Delays apply to launches through Dot, including matching dock shortcuts and app gestures.
 - `match_system_wallpaper` can replace **both home and lock screen wallpapers**. Review this setting before pushing. A config export does not back up wallpaper images.

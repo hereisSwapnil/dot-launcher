@@ -8,6 +8,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 import app.hereisswapnil.dot.Configs;
@@ -35,6 +36,7 @@ public final class FavoritesConfigSection implements ConfigSection {
         AppKeyResolver resolver = new AppKeyResolver(ctx);
         parseFavorites(root, ed, resolver);
         parseDock(root, ed, ctx, resolver);
+        parseDockLongPress(root, ed);
         parsePages(root, ed, resolver);
     }
 
@@ -55,6 +57,12 @@ public final class FavoritesConfigSection implements ConfigSection {
                 dockArr.put(d);
             }
             out.put("dock", dockArr);
+
+            JSONObject longPress = new JSONObject();
+            for (java.util.Map.Entry<String, String> action : ds.loadDockLongPressActions().entrySet()) {
+                longPress.put(action.getKey(), action.getValue());
+            }
+            if (longPress.length() > 0) out.put("dock_long_press", longPress);
 
             JSONArray pagesArr = new JSONArray();
             for (String pid : ds.loadPageIds()) {
@@ -184,6 +192,32 @@ public final class FavoritesConfigSection implements ConfigSection {
             ed.putString(HomeLocalDataSource.pageListKey(pid), String.join("\n", pageKeys));
         }
         if (!pageIds.isEmpty()) ed.putString(HomeLocalDataSource.KEY_PAGES, String.join("\n", pageIds));
+    }
+
+    private static void parseDockLongPress(JSONObject root, SharedPreferences.Editor ed) {
+        JSONObject mappings = root.optJSONObject("dock_long_press");
+        if (mappings == null) {
+            JSONObject home = root.optJSONObject("home");
+            if (home != null) mappings = home.optJSONObject("dock_long_press");
+        }
+        if (mappings == null) return;
+
+        JSONObject valid = new JSONObject();
+        Iterator<String> keys = mappings.keys();
+        while (keys.hasNext()) {
+            String entry = keys.next();
+            String action = mappings.optString(entry, "").trim();
+            if (entry.trim().isEmpty() || action.isEmpty()) {
+                ConfigValues.warn(ed, "Invalid dock long-press mapping");
+                continue;
+            }
+            try {
+                valid.put(entry, action);
+            } catch (Exception ignored) {
+                ConfigValues.warn(ed, "Invalid dock long-press mapping");
+            }
+        }
+        ed.putString(HomeLocalDataSource.KEY_DOCK_LONG_PRESS, valid.toString());
     }
 
     private static String resolveShortcutEntry(Context ctx, String pkg, String shortcutId) {

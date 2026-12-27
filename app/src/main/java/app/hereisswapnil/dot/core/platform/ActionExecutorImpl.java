@@ -67,6 +67,10 @@ public final class ActionExecutorImpl implements ActionExecutor {
                 safeStart(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 break;
+            case QR_SCANNER:
+                safeStart(new Intent("com.google.android.gms.mlkit_barcode_ui.SCAN_QR_CODE")
+                        .setPackage("com.google.android.gms"));
+                break;
             case OPEN_APP:
             default:
                 if (host != null) host.openPackage(actionId.trim());
