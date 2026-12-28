@@ -1,6 +1,5 @@
 package app.hereisswapnil.dot.core.platform;
 
-import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.Intent;
 import android.hardware.camera2.CameraAccessException;
@@ -35,21 +34,26 @@ public final class ActionExecutorImpl implements ActionExecutor {
             case NONE:
                 break;
             case LOCK_SCREEN:
-                runGlobal(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN, "Dot: double-tap lock");
+                if (!DeviceLock.lock(context)) {
+                    Toast.makeText(context,
+                            "Enable Dot screen lock in Device admin settings",
+                            Toast.LENGTH_SHORT).show();
+                    safeStart(DeviceLock.activationIntent(context));
+                }
                 break;
             case NOTIFICATION_SHADE:
-                if (!runGlobal(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, null)) {
+                if (!runGlobal(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, null)) {
                     expandShadeReflection();
                 }
                 break;
             case QUICK_SETTINGS:
-                runGlobal(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "Dot: double-tap lock");
+                runGlobal(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "Dot: system actions");
                 break;
             case SCREENSHOT:
-                runGlobal(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, "Dot: double-tap lock");
+                runGlobal(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, "Dot: system actions");
                 break;
             case RECENTS:
-                runGlobal(AccessibilityService.GLOBAL_ACTION_RECENTS, "Dot: double-tap lock");
+                runGlobal(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS, "Dot: system actions");
                 break;
             case APP_DRAWER:
                 if (host != null) host.openDrawer();

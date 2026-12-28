@@ -54,6 +54,10 @@ public final class PermissionHelper {
                 new ComponentName(context, LockService.class));
     }
 
+    public static boolean isDeviceLockEnabled(Context context) {
+        return DeviceLock.isEnabled(context);
+    }
+
     public static boolean isNotificationAccessGranted(Context context) {
         return containsEnabledComponent(
                 context,
@@ -111,12 +115,12 @@ public final class PermissionHelper {
                     "Enable",
                     () -> safeStart(activity, Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         }
-        if (!isAccessibilityEnabled(activity)) {
+        if (!isDeviceLockEnabled(activity)) {
             items.add(new SetupPromptDialog.Item(
-                    "Double-tap lock & headphones",
-                    "Sleep screen & quick-connect headsets",
+                    "Double-tap lock",
+                    "Lock the screen without enabling Accessibility",
                     "Enable",
-                    () -> safeStart(activity, Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+                    () -> safeStart(activity, DeviceLock.activationIntent(activity))));
         }
         if (deliveryEnabled && !isNotificationAccessGranted(activity)) {
             items.add(new SetupPromptDialog.Item(
