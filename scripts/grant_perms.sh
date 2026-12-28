@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grant runtime permissions and enable accessibility service
+# Grant runtime permissions used by Dot
 
 set -euo pipefail
 
@@ -15,23 +15,6 @@ adb shell pm grant "$PKG" android.permission.BLUETOOTH_CONNECT 2>/dev/null || tr
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_IMAGES 2>/dev/null || true
 adb shell appops set "$PKG" GET_USAGE_STATS allow 2>/dev/null || true
-
-echo "Enabling Accessibility Service (LockService for double-tap lock & zap)..."
-CURRENT_ACC=$(adb shell settings get secure enabled_accessibility_services 2>/dev/null || echo "")
-DOT_ACC="$PKG/$PKG.core.platform.LockService"
-
-if [[ "$CURRENT_ACC" != *"$DOT_ACC"* ]]; then
-  if [ -z "$CURRENT_ACC" ] || [ "$CURRENT_ACC" = "null" ]; then
-    NEW_ACC="$DOT_ACC"
-  else
-    NEW_ACC="${CURRENT_ACC}:${DOT_ACC}"
-  fi
-  adb shell settings put secure enabled_accessibility_services "$NEW_ACC" 2>/dev/null || true
-  adb shell settings put secure accessibility_enabled 1 2>/dev/null || true
-  echo "✓ Enabled LockService in accessibility settings."
-else
-  echo "✓ LockService accessibility already enabled."
-fi
 
 echo "Enabling Notification Listener (OrdersListenerService for delivery tracking)..."
 adb shell cmd notification allow_listener "$PKG/$PKG.feature.orders.data.service.OrdersListenerService" 2>/dev/null || true

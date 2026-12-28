@@ -1,12 +1,10 @@
 package app.hereisswapnil.dot.core.platform;
 
-import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.Intent;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraManager;
 import android.provider.MediaStore;
-import android.provider.Settings;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -14,8 +12,7 @@ import app.hereisswapnil.dot.core.action.ActionExecutor;
 import app.hereisswapnil.dot.core.action.ActionType;
 
 /**
- * Concrete implementation of {@link ActionExecutor} backed by Android platform APIs
- * and {@link LockService}.
+ * Concrete implementation of {@link ActionExecutor} backed by Android platform APIs.
  */
 public final class ActionExecutorImpl implements ActionExecutor {
 
@@ -33,25 +30,6 @@ public final class ActionExecutorImpl implements ActionExecutor {
         ActionType type = ActionType.fromId(actionId);
         switch (type) {
             case NONE:
-                break;
-            case LOCK_SCREEN:
-                Toast.makeText(context,
-                        "Enable Samsung's double-tap to turn off screen",
-                        Toast.LENGTH_SHORT).show();
-                break;
-            case NOTIFICATION_SHADE:
-                if (!runGlobal(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, null)) {
-                    expandShadeReflection();
-                }
-                break;
-            case QUICK_SETTINGS:
-                runGlobal(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "Dot: system actions");
-                break;
-            case SCREENSHOT:
-                runGlobal(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, "Dot: system actions");
-                break;
-            case RECENTS:
-                runGlobal(AccessibilityService.GLOBAL_ACTION_RECENTS, "Dot: system actions");
                 break;
             case APP_DRAWER:
                 if (host != null) host.openDrawer();
@@ -81,19 +59,6 @@ public final class ActionExecutorImpl implements ActionExecutor {
         }
     }
 
-    @Override
-    public boolean runGlobal(int globalAction, String fallbackToast) {
-        if (LockService.performGlobal(globalAction)) return true;
-        if (fallbackToast != null) {
-            Toast.makeText(context,
-                    "Turn on \"" + fallbackToast + "\" under Installed apps",
-                    Toast.LENGTH_SHORT).show();
-            safeStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        }
-        return false;
-    }
-
     private void toggleTorch() {
         CameraManager cm = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
         if (cm == null) return;
@@ -106,21 +71,6 @@ public final class ActionExecutorImpl implements ActionExecutor {
         } catch (CameraAccessException e) {
             Log.e(TAG, "Torch toggle failed", e);
         }
-    }
-
-    // Some devices expose this legacy service without a public Context constant.
-    @android.annotation.SuppressLint("WrongConstant")
-    private void expandShadeReflection() {
-        try {
-            Object sb = context.getSystemService("statusbar");
-            if (sb != null) {
-                sb.getClass().getMethod("expandNotificationsPanel").invoke(sb);
-                return;
-            }
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(TAG, "Notification shade unavailable", e);
-        }
-        Toast.makeText(context, "Enable Dot accessibility to open notifications", Toast.LENGTH_SHORT).show();
     }
 
     private void launchPackage(String pkg) {

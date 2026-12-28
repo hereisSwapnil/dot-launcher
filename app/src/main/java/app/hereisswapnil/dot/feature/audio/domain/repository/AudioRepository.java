@@ -21,7 +21,7 @@ public interface AudioRepository {
         BLUETOOTH_DISABLED,
         NO_TARGETS_CONFIGURED,
         NO_PAIRED_MATCH,
-        ACCESSIBILITY_REQUIRED,
+        MANUAL_CONNECTION_REQUIRED,
         UNAVAILABLE
     }
 

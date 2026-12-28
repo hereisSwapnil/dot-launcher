@@ -46,14 +46,6 @@ public final class PermissionHelper {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    public static boolean isAccessibilityEnabled(Context context) {
-        if (LockService.isRunning()) return true;
-        return containsEnabledComponent(
-                context,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                new ComponentName(context, LockService.class));
-    }
-
     public static boolean isNotificationAccessGranted(Context context) {
         return containsEnabledComponent(
                 context,

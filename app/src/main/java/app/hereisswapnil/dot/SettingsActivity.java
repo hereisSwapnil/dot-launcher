@@ -247,8 +247,6 @@ public class SettingsActivity extends Activity {
                 delays.indexOf(d),i -> wellbeingRepository.setDelaySeconds(delays.get(i)));
         flag("Strict countdown","strictDelay",wellbeingRepository.isStrictDelay());
         section("Integrations");
-        row("Accessibility",PermissionHelper.isAccessibilityEnabled(this) ? "Enabled · optional system actions" : "Optional for system actions",
-                () -> start(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         boolean notifGranted = PermissionHelper.isNotificationAccessGranted(this);
         boolean deliveryPref = deliveryAppRegistry.isEnabled();
         boolean deliveryOn = deliveryPref && notifGranted;

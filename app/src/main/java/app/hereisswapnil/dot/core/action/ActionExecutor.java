@@ -5,12 +5,9 @@ package app.hereisswapnil.dot.core.action;
  *
  * <p>Lives in {@code core/action} so domain use-cases can depend on it
  * without importing Android platform types. The concrete implementation
- * ({@code ActionExecutorImpl}) lives in {@code core/platform} alongside
- * {@code LockService} and other Android components.
+ * ({@code ActionExecutorImpl}) lives in {@code core/platform}.
  *
- * <p>Canonical action ids: {@code none}, {@code lock_screen},
- * {@code notification_shade}, {@code quick_settings}, {@code screenshot},
- * {@code recents}, {@code app_drawer}, {@code zap}, {@code settings},
+ * <p>Canonical action ids: {@code none}, {@code app_drawer}, {@code zap}, {@code settings},
  * {@code flashlight}, {@code camera}, or any package name.
  */
 public interface ActionExecutor {
@@ -34,13 +31,4 @@ public interface ActionExecutor {
      */
     void execute(String actionId, HostCallbacks host);
 
-    /**
-     * Trigger an accessibility global action directly.
-     * Returns true if the accessibility service handled it.
-     *
-     * @param globalAction one of {@code AccessibilityService.GLOBAL_ACTION_*}
-     * @param fallbackToast user-visible message shown when the service is off;
-     *                      null = no toast
-     */
-    boolean runGlobal(int globalAction, String fallbackToast);
 }
