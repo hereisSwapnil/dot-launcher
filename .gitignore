@@ -10,7 +10,6 @@
 .cxx
 
 .local
-docs
 key.properties
 dot-signing.properties
 keys/
