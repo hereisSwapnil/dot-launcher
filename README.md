@@ -39,7 +39,7 @@ Measured directly from on-device Android `UsageStatsManager` history:
 - **Mindful delays** — Add a short pause before opening distracting apps to break autopilot habits
 - **Live delivery rings** — Passive ETA countdown rings for active food and grocery orders right on your home screen
 - **Instant headset controls** — Reconnect headphones, check reported battery levels and switch supported noise-control modes on Home
-- **Effortless gestures** — Double-tap to lock, swipe down for notifications, and swipe across custom icon pages
+- **Effortless gestures** — Swipe across custom icon pages and use configurable launcher gestures
 
 ## Using Dot
 
@@ -59,7 +59,9 @@ Measured directly from on-device Android `UsageStatsManager` history:
 
 On an icon page, **Move** transfers the icon to another page. **Pages** lets you select several pages at once. Full pages are dimmed unless the app is already there. Tap **Save** to apply the selection or Back to discard it. Cross-page moves append to the destination. Export the current layout before applying a configuration.
 
-Under **Dot settings → Navigation**, turn off **Headphone button** to hide the icon. To reconnect by gesture, choose **Gestures**, select a gesture and assign **Connect headphones**. Automatic connection uses Dot’s accessibility service. Without it, Dot opens Android Bluetooth settings.
+Under **Dot settings → Navigation**, turn off **Headphone button** to hide the icon. Tap the headphone icon to choose a paired device; automatic background connection is not provided.
+
+Dot has no screen-lock or Accessibility Service feature; this keeps fingerprint unlock and Google Pay compatibility. Samsung's built-in **Double tap to turn off screen** gesture is separate from Dot and may require One UI Home instead of a third-party launcher.
 
 Tap screen time to see today’s top apps and the past seven days. In Dot settings, tap a theme, text size, alignment or icon style to apply it immediately. Use **Gestures → Try gestures** to practice without triggering actions.
 

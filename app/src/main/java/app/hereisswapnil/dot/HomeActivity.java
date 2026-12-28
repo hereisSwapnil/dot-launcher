@@ -63,7 +63,6 @@ import java.util.Map;
 import app.hereisswapnil.dot.core.action.ActionExecutor;
 import app.hereisswapnil.dot.core.di.AppContainer;
 import app.hereisswapnil.dot.core.model.InstalledApp;
-import app.hereisswapnil.dot.core.platform.LockService;
 import app.hereisswapnil.dot.core.platform.PermissionHelper;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 import app.hereisswapnil.dot.core.ui.SetupPromptDialog;
@@ -1675,7 +1674,7 @@ public class HomeActivity extends Activity {
             case NO_PAIRED_MATCH:
                 chooseHeadphones();
                 break;
-            case ACCESSIBILITY_REQUIRED:
+            case MANUAL_CONNECTION_REQUIRED:
                 safeStart(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
                 break;
             case STARTED:

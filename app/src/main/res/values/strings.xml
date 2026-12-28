@@ -6,7 +6,6 @@
     <string name="ask_before_open">Ask before opening</string>
     <string name="undo_edit">Undo layout change</string>
     <string name="no_apps">No apps found · Clear search</string>
-    <string name="lock_desc">Lets Dot lock the screen on double-tap and open the notification shade on swipe-down. When you request a headphone connection it also opens Bluetooth settings, taps your headset to connect it, and returns home. It reads nothing else.</string>
     <string name="opening_countdown">Opening %1$s\n\n%2$d</string>
     <string name="opening_cancel">Opening %1$s\n\n%2$d\n\nTap to cancel</string>
     <string name="switch_page">%1$s, switch or edit pages</string>

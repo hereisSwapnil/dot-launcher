@@ -247,8 +247,6 @@ public class SettingsActivity extends Activity {
                 delays.indexOf(d),i -> wellbeingRepository.setDelaySeconds(delays.get(i)));
         flag("Strict countdown","strictDelay",wellbeingRepository.isStrictDelay());
         section("Integrations");
-        row("Accessibility",PermissionHelper.isAccessibilityEnabled(this) ? "Enabled" : "Needed for lock and system actions",
-                () -> start(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         boolean notifGranted = PermissionHelper.isNotificationAccessGranted(this);
         boolean deliveryPref = deliveryAppRegistry.isEnabled();
         boolean deliveryOn = deliveryPref && notifGranted;
@@ -379,8 +377,7 @@ public class SettingsActivity extends Activity {
     private String readable(String id) { return "zap".equals(id) ? "Connect headphones" : id.toLowerCase(java.util.Locale.ROOT).replace('_',' '); }
 
     private void gestures() {
-        List<GestureType> types = java.util.Arrays.asList(GestureType.DOUBLE_TAP,GestureType.SWIPE_DOWN,
-                GestureType.TWO_FINGER_DOWN,GestureType.TWO_FINGER_UP,GestureType.PINCH_IN);
+        List<GestureType> types = java.util.Arrays.asList(GestureType.PINCH_IN);
         String[] labels = new String[types.size()];
         for (int i=0; i<types.size(); i++) {
             GestureType t = types.get(i);

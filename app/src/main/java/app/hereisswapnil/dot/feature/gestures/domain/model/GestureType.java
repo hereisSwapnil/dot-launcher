@@ -5,12 +5,8 @@ package app.hereisswapnil.dot.feature.gestures.domain.model;
  */
 public enum GestureType {
     SWIPE_UP,
-    SWIPE_DOWN,
     SWIPE_LEFT,
     SWIPE_RIGHT,
-    TWO_FINGER_DOWN,
-    TWO_FINGER_UP,
-    DOUBLE_TAP,
     LONG_PRESS,
     PINCH_IN
 }

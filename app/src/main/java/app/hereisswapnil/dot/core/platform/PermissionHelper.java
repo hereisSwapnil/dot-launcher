@@ -46,14 +46,6 @@ public final class PermissionHelper {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    public static boolean isAccessibilityEnabled(Context context) {
-        if (LockService.isRunning()) return true;
-        return containsEnabledComponent(
-                context,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                new ComponentName(context, LockService.class));
-    }
-
     public static boolean isNotificationAccessGranted(Context context) {
         return containsEnabledComponent(
                 context,
@@ -110,13 +102,6 @@ public final class PermissionHelper {
                     "Display today's usage on the home screen",
                     "Enable",
                     () -> safeStart(activity, Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-        }
-        if (!isAccessibilityEnabled(activity)) {
-            items.add(new SetupPromptDialog.Item(
-                    "Double-tap lock & headphones",
-                    "Sleep screen & quick-connect headsets",
-                    "Enable",
-                    () -> safeStart(activity, Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         }
         if (deliveryEnabled && !isNotificationAccessGranted(activity)) {
             items.add(new SetupPromptDialog.Item(

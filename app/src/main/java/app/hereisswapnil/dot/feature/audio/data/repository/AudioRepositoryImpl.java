@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import app.hereisswapnil.dot.core.config.PresetRegistry;
-import app.hereisswapnil.dot.core.platform.LockService;
 import app.hereisswapnil.dot.core.preferences.PrefKeys;
 import app.hereisswapnil.dot.feature.audio.data.datasource.BluetoothAudioDataSource;
 import app.hereisswapnil.dot.feature.audio.data.datasource.HeadsetProtocolChannel;
@@ -30,7 +29,7 @@ import app.hereisswapnil.dot.feature.audio.domain.repository.AudioRepository;
 
 /**
  * Coordinates Bluetooth audio broadcasts, SDP-UUID-matched headset control channels,
- * and accessibility-backed "zap" reconnects.
+ * and manual Bluetooth settings fallback for "zap" reconnects.
  */
 public final class AudioRepositoryImpl implements AudioRepository {
 
@@ -196,12 +195,12 @@ public final class AudioRepositoryImpl implements AudioRepository {
             return ZapResult.NO_PERMISSION;
         }
         if (names.isEmpty()) return ZapResult.NO_PAIRED_MATCH;
-        if (ambiguous.contains(names.get(0))) return ZapResult.ACCESSIBILITY_REQUIRED;
+        if (ambiguous.contains(names.get(0))) return ZapResult.MANUAL_CONNECTION_REQUIRED;
         names.removeAll(ambiguous);
         if (address != null && !matches(targets,address,names.get(0))) {
             prefs.edit().putString(KEY_ZAP_TARGETS,targets.isEmpty() ? address : targets + "," + address).apply();
         }
-        return LockService.connect(names) ? ZapResult.STARTED : ZapResult.ACCESSIBILITY_REQUIRED;
+        return ZapResult.MANUAL_CONNECTION_REQUIRED;
     }
 
     @Override
