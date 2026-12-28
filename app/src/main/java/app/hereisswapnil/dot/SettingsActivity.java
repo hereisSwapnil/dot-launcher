@@ -36,7 +36,6 @@ import app.hereisswapnil.dot.feature.home.data.LayoutProfiles;
 import app.hereisswapnil.dot.core.config.PresetRegistry;
 import app.hereisswapnil.dot.core.di.AppContainer;
 import app.hereisswapnil.dot.core.model.InstalledApp;
-import app.hereisswapnil.dot.core.platform.DeviceLock;
 import app.hereisswapnil.dot.core.platform.PermissionHelper;
 import app.hereisswapnil.dot.core.ui.SetupPromptDialog;
 import app.hereisswapnil.dot.feature.drawer.domain.repository.AppRepository;
@@ -250,8 +249,6 @@ public class SettingsActivity extends Activity {
         section("Integrations");
         row("Accessibility",PermissionHelper.isAccessibilityEnabled(this) ? "Enabled · optional system actions" : "Optional for system actions",
                 () -> start(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        row("Double-tap lock", PermissionHelper.isDeviceLockEnabled(this) ? "Enabled" : "Needs device-admin access",
-                () -> PermissionHelper.safeStart(this, DeviceLock.activationIntent(this)));
         boolean notifGranted = PermissionHelper.isNotificationAccessGranted(this);
         boolean deliveryPref = deliveryAppRegistry.isEnabled();
         boolean deliveryOn = deliveryPref && notifGranted;

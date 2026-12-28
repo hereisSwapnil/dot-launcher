@@ -3,8 +3,8 @@
     "type": "DOUBLE_TAP",
     "config_key": "double_tap",
     "pref_key": "gestureDoubleTap",
-    "default_action": "lock_screen",
-    "bool_true_action": "lock_screen",
+    "default_action": "none",
+    "bool_true_action": "none",
     "top_level_aliases": ["double_tap_to_lock"],
     "nested_aliases": []
   },

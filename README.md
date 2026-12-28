@@ -61,7 +61,7 @@ On an icon page, **Move** transfers the icon to another page. **Pages** lets you
 
 Under **Dot settings → Navigation**, turn off **Headphone button** to hide the icon. To reconnect by gesture, choose **Gestures**, select a gesture and assign **Connect headphones**. Automatic connection uses Dot’s accessibility service. Without it, Dot opens Android Bluetooth settings.
 
-Double-tap locking uses Android's **Device admin** permission, so it does not require Dot's Accessibility Service and remains compatible with Google Pay. Accessibility is only needed for optional system actions such as opening notifications, screenshots, quick settings, and automatic headphone connection. Enable **Double-tap lock** from Dot settings when prompted.
+Double-tap screen locking is handled by Samsung's built-in **Double tap to turn off screen** gesture. Dot leaves its own double-tap action empty so Samsung can perform the normal lock behavior, which keeps fingerprint unlock and Google Pay compatibility. Accessibility is only needed for optional system actions such as opening notifications, screenshots, quick settings, and automatic headphone connection.
 
 Tap screen time to see today’s top apps and the past seven days. In Dot settings, tap a theme, text size, alignment or icon style to apply it immediately. Use **Gestures → Try gestures** to practice without triggering actions.
 
