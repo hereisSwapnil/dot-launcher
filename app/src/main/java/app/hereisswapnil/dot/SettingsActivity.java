@@ -377,8 +377,7 @@ public class SettingsActivity extends Activity {
     private String readable(String id) { return "zap".equals(id) ? "Connect headphones" : id.toLowerCase(java.util.Locale.ROOT).replace('_',' '); }
 
     private void gestures() {
-        List<GestureType> types = java.util.Arrays.asList(GestureType.DOUBLE_TAP,GestureType.SWIPE_DOWN,
-                GestureType.TWO_FINGER_DOWN,GestureType.TWO_FINGER_UP,GestureType.PINCH_IN);
+        List<GestureType> types = java.util.Arrays.asList(GestureType.PINCH_IN);
         String[] labels = new String[types.size()];
         for (int i=0; i<types.size(); i++) {
             GestureType t = types.get(i);

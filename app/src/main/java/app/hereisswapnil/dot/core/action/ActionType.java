@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Canonical action type enum with legacy alias support for user configs.
+ * Canonical action type enum.
  */
 public enum ActionType {
     NONE("none"),
@@ -24,17 +24,6 @@ public enum ActionType {
         for (ActionType t : values()) {
             LOOKUP.put(t.id, t);
         }
-        // Removed accessibility-backed actions remain harmless when loading an old config.
-        LOOKUP.put("lock_screen", NONE);
-        LOOKUP.put("lock", NONE);
-        LOOKUP.put("notification_shade", NONE);
-        LOOKUP.put("notifications", NONE);
-        LOOKUP.put("shade", NONE);
-        LOOKUP.put("quick_settings", NONE);
-        LOOKUP.put("screenshot", NONE);
-        LOOKUP.put("screen_shot", NONE);
-        LOOKUP.put("capture", NONE);
-        LOOKUP.put("recents", NONE);
         LOOKUP.put("drawer", APP_DRAWER);
         LOOKUP.put("apps", APP_DRAWER);
         LOOKUP.put("bluetooth", ZAP);

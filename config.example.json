@@ -8,8 +8,6 @@
   "date": "full",
   "screen_time": true,
   "gestures": {
-    "double_tap": "none",
-    "swipe_down": "notification_shade",
     "swipe_up": "app_drawer"
   },
   "delay_seconds": 5,
